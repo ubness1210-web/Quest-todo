@@ -1,0 +1,3169 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Daily Quest - Gamified Habits</title>
+<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+:root {
+  --bg-primary: #0f0c29;
+  --bg-secondary: #302b63;
+  --bg-tertiary: #24243e;
+  --accent: #f39c12;
+  --accent-glow: rgba(243, 156, 18, 0.4);
+  --success: #2ecc71;
+  --success-glow: rgba(46, 204, 113, 0.4);
+  --card-bg: rgba(255, 255, 255, 0.05);
+  --card-border: rgba(255, 255, 255, 0.1);
+  --text-primary: #f5f5f5;
+  --text-secondary: #a0a0a0;
+  --danger: #e74c3c;
+}
+
+body {
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  background: linear-gradient(135deg, var(--bg-primary), var(--bg-secondary), var(--bg-tertiary));
+  min-height: 100vh;
+  color: var(--text-primary);
+  overflow-x: hidden;
+}
+
+.app-container {
+  max-width: 600px;
+  margin: 0 auto;
+  padding: 20px;
+  min-height: 100vh;
+}
+
+/* === HEADER === */
+.header {
+  text-align: center;
+  margin-bottom: 24px;
+  position: relative;
+}
+
+.header h1 {
+  font-size: 28px;
+  background: linear-gradient(90deg, #f39c12, #e74c3c, #9b59b6, #3498db);
+  background-size: 300% 300%;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: gradientShift 4s ease infinite;
+  margin-bottom: 8px;
+}
+
+@keyframes gradientShift {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+
+.stats-bar {
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+.stat-item {
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 12px;
+  padding: 10px 16px;
+  text-align: center;
+  min-width: 90px;
+  backdrop-filter: blur(10px);
+}
+
+.stat-item .stat-label {
+  font-size: 11px;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.stat-item .stat-value {
+  font-size: 22px;
+  font-weight: bold;
+  color: var(--accent);
+}
+
+.stat-item .stat-value.streak { color: #e74c3c; }
+.stat-item .stat-value.level { color: #9b59b6; }
+
+/* === LEVEL BAR === */
+.level-bar-container {
+  margin: 16px 0;
+  background: rgba(255,255,255,0.05);
+  border-radius: 20px;
+  padding: 4px;
+}
+
+.level-bar {
+  height: 10px;
+  border-radius: 20px;
+  background: linear-gradient(90deg, #9b59b6, #3498db, #2ecc71);
+  transition: width 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+  box-shadow: 0 0 10px rgba(155, 89, 182, 0.5);
+}
+
+.level-info {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin-top: 4px;
+  padding: 0 4px;
+}
+
+/* === DATE === */
+.today-date {
+  text-align: center;
+  font-size: 14px;
+  color: var(--text-secondary);
+  margin-bottom: 20px;
+}
+
+/* === QUEST CARDS === */
+.quest-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.quest-card {
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 16px;
+  padding: 16px 20px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  position: relative;
+  overflow: hidden;
+  backdrop-filter: blur(10px);
+  user-select: none;
+}
+
+.quest-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(135deg, transparent, rgba(255,255,255,0.03));
+  pointer-events: none;
+}
+
+.quest-card:hover:not(.completed) {
+  border-color: var(--accent);
+  box-shadow: 0 0 20px var(--accent-glow);
+  transform: translateY(-2px);
+}
+
+.quest-card.completed {
+  border-color: var(--success);
+  box-shadow: 0 0 15px var(--success-glow);
+  background: rgba(46, 204, 113, 0.08);
+}
+
+.quest-card.completed .quest-icon {
+  background: var(--success);
+  box-shadow: 0 0 15px var(--success-glow);
+}
+
+.quest-card.bounce {
+  animation: cardBounce 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes cardBounce {
+  0% { transform: scale(1); }
+  30% { transform: scale(1.08); }
+  50% { transform: scale(0.95); }
+  70% { transform: scale(1.03); }
+  100% { transform: scale(1); }
+}
+
+.quest-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  flex-shrink: 0;
+  background: rgba(255,255,255,0.08);
+  transition: all 0.3s ease;
+}
+
+.quest-info {
+  flex: 1;
+}
+
+.quest-name {
+  font-size: 16px;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.quest-desc {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.quest-progress {
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.quest-counter {
+  font-size: 20px;
+  font-weight: bold;
+  color: var(--accent);
+}
+
+.quest-counter .current { color: var(--success); }
+
+.quest-target {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.quest-check {
+  font-size: 24px;
+  opacity: 0;
+  transition: all 0.3s ease;
+}
+
+.quest-card.completed .quest-check {
+  opacity: 1;
+}
+
+/* === CHARACTER === */
+.character-section {
+  text-align: center;
+  margin-bottom: 20px;
+  position: relative;
+}
+
+.character-stage {
+  display: inline-block;
+  position: relative;
+  cursor: pointer;
+  transition: transform 0.3s ease;
+}
+
+.character-stage:hover { transform: scale(1.05); }
+
+.character-stage.levelup-anim {
+  animation: charLevelUp 1.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes charLevelUp {
+  0% { transform: scale(1); filter: brightness(1); }
+  20% { transform: scale(0.8); filter: brightness(3) saturate(0); }
+  50% { transform: scale(1.3); filter: brightness(2) saturate(1.5); }
+  70% { transform: scale(1.1); filter: brightness(1.2); }
+  100% { transform: scale(1); filter: brightness(1); }
+}
+
+.char-container {
+  width: 220px;
+  height: 240px;
+  position: relative;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.char-container svg {
+  filter: drop-shadow(0 4px 12px rgba(0,0,0,0.4));
+}
+
+@keyframes svgFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+
+.char-container.has-float svg {
+  animation: svgFloat 3s ease-in-out infinite;
+}
+
+@keyframes glowPulse {
+  0%, 100% { opacity: 0.4; }
+  50% { opacity: 0.9; }
+}
+
+/* Title under character */
+.char-title {
+  margin-top: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  transition: color 0.5s ease;
+}
+
+.char-equipment {
+  font-size: 11px;
+  color: var(--text-secondary);
+  margin-top: 2px;
+}
+
+/* Character info popup */
+.char-info-popup {
+  display: none;
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(20, 20, 50, 0.95);
+  border: 1px solid var(--accent);
+  border-radius: 12px;
+  padding: 16px;
+  z-index: 100;
+  min-width: 200px;
+  backdrop-filter: blur(10px);
+  animation: modalPop 0.3s ease;
+}
+
+.char-info-popup.active { display: block; }
+
+.char-info-popup h4 {
+  color: var(--accent);
+  margin-bottom: 8px;
+  font-size: 14px;
+}
+
+.char-info-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  padding: 3px 0;
+  border-bottom: 1px solid rgba(255,255,255,0.05);
+}
+
+.char-info-row .label { color: var(--text-secondary); }
+.char-info-row .value { color: var(--text-primary); }
+
+/* === PROGRESS RING === */
+.daily-progress {
+  text-align: center;
+  margin-bottom: 24px;
+}
+
+.progress-ring-container {
+  position: relative;
+  display: inline-block;
+}
+
+.progress-ring {
+  transform: rotate(-90deg);
+}
+
+.progress-ring-bg {
+  fill: none;
+  stroke: rgba(255,255,255,0.08);
+  stroke-width: 8;
+}
+
+.progress-ring-fill {
+  fill: none;
+  stroke: url(#progressGradient);
+  stroke-width: 8;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.progress-text {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+}
+
+.progress-text .number { font-size: 28px; font-weight: bold; }
+.progress-text .label { font-size: 11px; color: var(--text-secondary); }
+
+/* === BADGES === */
+.badges-section {
+  margin-bottom: 24px;
+}
+
+.badges-section h3 {
+  font-size: 14px;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  margin-bottom: 12px;
+}
+
+.badges-grid {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.badge {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  background: rgba(255,255,255,0.05);
+  border: 1px solid var(--card-border);
+  position: relative;
+}
+
+.badge.earned {
+  background: rgba(243, 156, 18, 0.15);
+  border-color: var(--accent);
+  box-shadow: 0 0 10px var(--accent-glow);
+  animation: badgePulse 2s ease infinite;
+}
+
+.badge.locked {
+  opacity: 0.3;
+  filter: grayscale(1);
+}
+
+@keyframes badgePulse {
+  0%, 100% { box-shadow: 0 0 10px var(--accent-glow); }
+  50% { box-shadow: 0 0 20px var(--accent-glow); }
+}
+
+/* === BUTTONS === */
+.btn-row {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.btn {
+  flex: 1;
+  padding: 12px;
+  border: 1px solid var(--card-border);
+  border-radius: 12px;
+  background: var(--card-bg);
+  color: var(--text-primary);
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  backdrop-filter: blur(10px);
+}
+
+.btn:hover {
+  border-color: var(--accent);
+  box-shadow: 0 0 15px var(--accent-glow);
+}
+
+/* === FLOATING POINTS === */
+.float-points {
+  position: fixed;
+  pointer-events: none;
+  font-size: 24px;
+  font-weight: bold;
+  color: var(--accent);
+  text-shadow: 0 0 10px var(--accent-glow);
+  animation: floatUp 1.2s ease forwards;
+  z-index: 9999;
+}
+
+@keyframes floatUp {
+  0% { opacity: 1; transform: translateY(0) scale(1); }
+  50% { opacity: 1; transform: translateY(-40px) scale(1.3); }
+  100% { opacity: 0; transform: translateY(-80px) scale(0.8); }
+}
+
+/* === PARTICLE BURST === */
+.particle {
+  position: fixed;
+  pointer-events: none;
+  border-radius: 50%;
+  z-index: 9998;
+}
+
+/* === MODAL === */
+.modal-overlay {
+  display: none;
+  position: fixed;
+  top: 0; left: 0;
+  width: 100vw;
+  height: 100vh;
+  background: rgba(0,0,0,0.7);
+  backdrop-filter: blur(5px);
+  z-index: 10000;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  overflow-y: auto;
+}
+
+.modal-overlay.active { display: flex; }
+
+.modal {
+  background: linear-gradient(135deg, #1a1a3e, #2d2b55);
+  border: 1px solid var(--card-border);
+  border-radius: 20px;
+  padding: 30px;
+  max-width: 460px;
+  width: 100%;
+  max-height: 80vh;
+  overflow-y: auto;
+  animation: modalPop 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes modalPop {
+  0% { transform: scale(0.8); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+.modal h2 {
+  text-align: center;
+  margin-bottom: 20px;
+  font-size: 22px;
+}
+
+.modal-close {
+  float: right;
+  background: none;
+  border: none;
+  color: var(--text-secondary);
+  font-size: 24px;
+  cursor: pointer;
+  padding: 0 4px;
+}
+
+.modal-close:hover { color: var(--text-primary); }
+
+/* === SETTINGS FORM === */
+.settings-quest {
+  background: rgba(255,255,255,0.03);
+  border: 1px solid var(--card-border);
+  border-radius: 12px;
+  padding: 14px;
+  margin-bottom: 10px;
+}
+
+.settings-quest label {
+  font-size: 12px;
+  color: var(--text-secondary);
+  display: block;
+  margin-bottom: 4px;
+}
+
+.settings-quest input {
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid var(--card-border);
+  border-radius: 8px;
+  background: rgba(255,255,255,0.05);
+  color: var(--text-primary);
+  font-size: 14px;
+  margin-bottom: 8px;
+}
+
+.settings-quest input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.settings-row {
+  display: flex;
+  gap: 10px;
+}
+
+.settings-row input { flex: 1; }
+
+.btn-save {
+  width: 100%;
+  padding: 14px;
+  border: none;
+  border-radius: 12px;
+  background: linear-gradient(135deg, var(--accent), #e67e22);
+  color: #fff;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  margin-top: 12px;
+  transition: all 0.3s ease;
+}
+
+.btn-save:hover {
+  box-shadow: 0 0 20px var(--accent-glow);
+  transform: translateY(-2px);
+}
+
+.btn-delete {
+  background: none;
+  border: 1px solid var(--danger);
+  color: var(--danger);
+  padding: 6px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 12px;
+  margin-top: 6px;
+}
+
+.btn-delete:hover {
+  background: rgba(231, 76, 60, 0.15);
+}
+
+.btn-add-quest {
+  width: 100%;
+  padding: 12px;
+  border: 2px dashed var(--card-border);
+  border-radius: 12px;
+  background: none;
+  color: var(--text-secondary);
+  font-size: 14px;
+  cursor: pointer;
+  margin-bottom: 10px;
+}
+
+.btn-add-quest:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* === CELEBRATION === */
+.celebration-overlay {
+  display: none;
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  z-index: 10001;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.celebration-overlay.active {
+  display: flex;
+}
+
+.celebration-text {
+  font-size: 42px;
+  font-weight: 900;
+  text-align: center;
+  background: linear-gradient(90deg, #f39c12, #e74c3c, #9b59b6, #3498db, #2ecc71);
+  background-size: 400% 400%;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: gradientShift 2s ease infinite, celebPop 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+  text-shadow: none;
+  filter: drop-shadow(0 0 20px rgba(243, 156, 18, 0.5));
+}
+
+.celebration-sub {
+  text-align: center;
+  font-size: 18px;
+  color: var(--accent);
+  margin-top: 8px;
+  animation: celebPop 0.8s 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes celebPop {
+  0% { transform: scale(0); opacity: 0; }
+  60% { transform: scale(1.2); }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+/* === MILESTONE MODAL === */
+.milestone-icon {
+  font-size: 64px;
+  text-align: center;
+  margin-bottom: 16px;
+  animation: badgePulse 1.5s ease infinite;
+}
+
+.milestone-title {
+  text-align: center;
+  font-size: 24px;
+  font-weight: bold;
+  margin-bottom: 8px;
+  color: var(--accent);
+}
+
+.milestone-desc {
+  text-align: center;
+  color: var(--text-secondary);
+  margin-bottom: 16px;
+}
+
+.gift-box {
+  background: linear-gradient(135deg, rgba(243,156,18,0.15), rgba(231,76,60,0.15));
+  border: 2px solid var(--accent);
+  border-radius: 16px;
+  padding: 20px;
+  text-align: center;
+  margin-bottom: 16px;
+  animation: giftGlow 1.5s ease infinite;
+}
+
+@keyframes giftGlow {
+  0%, 100% { box-shadow: 0 0 10px var(--accent-glow); }
+  50% { box-shadow: 0 0 30px var(--accent-glow), 0 0 60px rgba(243,156,18,0.2); }
+}
+
+.gift-emoji { font-size: 40px; margin-bottom: 8px; }
+.gift-text {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.btn-milestone-close {
+  width: 100%;
+  padding: 14px;
+  border: none;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #9b59b6, #3498db);
+  color: #fff;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.btn-milestone-close:hover {
+  box-shadow: 0 0 20px rgba(155,89,182,0.5);
+}
+
+/* === REWARDS SETTINGS === */
+.reward-item {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.reward-item input { flex: 1; margin-bottom: 0; }
+
+.reward-item .btn-delete { margin-top: 0; padding: 6px 10px; }
+
+/* === ALL COMPLETE BANNER === */
+.all-complete-banner {
+  display: none;
+  text-align: center;
+  background: linear-gradient(135deg, rgba(46,204,113,0.15), rgba(52,152,219,0.15));
+  border: 1px solid var(--success);
+  border-radius: 16px;
+  padding: 20px;
+  margin-bottom: 20px;
+  animation: bannerGlow 2s ease infinite;
+}
+
+.all-complete-banner.active { display: block; }
+
+@keyframes bannerGlow {
+  0%, 100% { box-shadow: 0 0 10px var(--success-glow); }
+  50% { box-shadow: 0 0 25px var(--success-glow); }
+}
+
+.all-complete-banner .banner-icon { font-size: 36px; }
+.all-complete-banner .banner-text {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--success);
+  margin-top: 4px;
+}
+.all-complete-banner .banner-sub { font-size: 13px; color: var(--text-secondary); margin-top: 4px; }
+
+/* === SHOP === */
+.shop-points {
+  text-align: center;
+  margin-bottom: 16px;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.shop-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 55vh;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.shop-card {
+  background: var(--card-bg);
+  border-radius: 12px;
+  padding: 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  transition: all 0.3s ease;
+  position: relative;
+  overflow: hidden;
+}
+
+.shop-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0;
+  width: 4px;
+  height: 100%;
+}
+
+.shop-card.tier-common { border: 1px solid #95a5a6; }
+.shop-card.tier-common::before { background: #95a5a6; }
+.shop-card.tier-uncommon { border: 1px solid #2ecc71; }
+.shop-card.tier-uncommon::before { background: #2ecc71; }
+.shop-card.tier-rare { border: 1px solid #3498db; }
+.shop-card.tier-rare::before { background: #3498db; }
+.shop-card.tier-epic { border: 1px solid #9b59b6; box-shadow: 0 0 10px rgba(155,89,182,0.2); }
+.shop-card.tier-epic::before { background: #9b59b6; }
+.shop-card.tier-legendary { border: 1px solid #f39c12; box-shadow: 0 0 15px rgba(243,156,18,0.25); animation: rewardPulse 2s ease infinite; }
+.shop-card.tier-legendary::before { background: linear-gradient(180deg, #f39c12, #e74c3c); }
+
+.shop-card.sold-out { opacity: 0.4; }
+
+.shop-info { flex: 1; min-width: 0; }
+
+.shop-name {
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.shop-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 11px;
+}
+
+.shop-tier {
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-weight: 600;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.shop-tier.common { background: rgba(149,165,166,0.2); color: #95a5a6; }
+.shop-tier.uncommon { background: rgba(46,204,113,0.2); color: #2ecc71; }
+.shop-tier.rare { background: rgba(52,152,219,0.2); color: #3498db; }
+.shop-tier.epic { background: rgba(155,89,182,0.2); color: #9b59b6; }
+.shop-tier.legendary { background: rgba(243,156,18,0.2); color: #f39c12; }
+
+.shop-stock {
+  color: var(--text-secondary);
+}
+
+.shop-stock.low { color: #e74c3c; }
+
+.shop-cost {
+  text-align: center;
+  flex-shrink: 0;
+  margin-right: 4px;
+}
+
+.shop-cost .amount {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.shop-cost .pts {
+  font-size: 10px;
+  color: var(--text-secondary);
+}
+
+.btn-buy {
+  padding: 8px 16px;
+  border: none;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all 0.3s ease;
+  background: linear-gradient(135deg, var(--accent), #e67e22);
+  color: #fff;
+}
+
+.btn-buy:hover:not(:disabled) {
+  box-shadow: 0 0 15px var(--accent-glow);
+  transform: scale(1.05);
+}
+
+.btn-buy:disabled {
+  background: rgba(255,255,255,0.1);
+  color: var(--text-secondary);
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+/* === EARNED REWARDS === */
+.earned-rewards-section {
+  margin-bottom: 24px;
+}
+
+.earned-rewards-section h3 {
+  font-size: 14px;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  margin-bottom: 12px;
+}
+
+.earned-reward-card {
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 12px;
+  padding: 12px 16px;
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  transition: all 0.3s ease;
+}
+
+.earned-reward-card.unclaimed {
+  border-color: var(--accent);
+  box-shadow: 0 0 10px var(--accent-glow);
+  animation: rewardPulse 2s ease infinite;
+}
+
+@keyframes rewardPulse {
+  0%, 100% { box-shadow: 0 0 8px var(--accent-glow); }
+  50% { box-shadow: 0 0 18px var(--accent-glow); }
+}
+
+.earned-reward-card.claimed {
+  opacity: 0.55;
+  border-color: var(--success);
+}
+
+.earned-reward-icon {
+  font-size: 28px;
+  flex-shrink: 0;
+}
+
+.earned-reward-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.earned-reward-name {
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.earned-reward-meta {
+  font-size: 11px;
+  color: var(--text-secondary);
+  margin-top: 2px;
+}
+
+.btn-claim {
+  padding: 6px 14px;
+  border: none;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all 0.3s ease;
+}
+
+.btn-claim.unclaimed {
+  background: linear-gradient(135deg, var(--accent), #e67e22);
+  color: #fff;
+}
+
+.btn-claim.unclaimed:hover {
+  box-shadow: 0 0 12px var(--accent-glow);
+  transform: scale(1.05);
+}
+
+.btn-claim.claimed {
+  background: rgba(46,204,113,0.2);
+  color: var(--success);
+  cursor: default;
+}
+
+.earned-empty {
+  text-align: center;
+  color: var(--text-secondary);
+  font-size: 13px;
+  padding: 20px;
+  background: var(--card-bg);
+  border: 1px dashed var(--card-border);
+  border-radius: 12px;
+}
+
+.earned-tabs {
+  display: flex;
+  gap: 0;
+  margin-bottom: 12px;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--card-border);
+}
+
+.earned-tab {
+  flex: 1;
+  padding: 8px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--card-bg);
+  color: var(--text-secondary);
+  cursor: pointer;
+  border: none;
+  transition: all 0.3s ease;
+}
+
+.earned-tab.active {
+  background: rgba(243,156,18,0.2);
+  color: var(--accent);
+}
+
+/* === FINAL FORM === */
+.btn-final-form {
+  margin-top: 8px;
+  background: none;
+  border: 1px dashed rgba(243,156,18,0.4);
+  color: var(--text-secondary);
+  padding: 4px 14px;
+  border-radius: 20px;
+  font-size: 11px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.btn-final-form:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  box-shadow: 0 0 12px var(--accent-glow);
+}
+
+.final-form-showcase {
+  text-align: center;
+  padding: 20px 0;
+  position: relative;
+}
+
+.ff-stage-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 6px;
+  margin-bottom: 24px;
+  flex-wrap: wrap;
+}
+
+.ff-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px 6px;
+  border-radius: 10px;
+  border: 1px solid var(--card-border);
+  background: var(--card-bg);
+  min-width: 58px;
+  transition: all 0.3s ease;
+  opacity: 0.4;
+  filter: grayscale(0.8);
+}
+
+.ff-stage.unlocked {
+  opacity: 1;
+  filter: none;
+  border-color: var(--success);
+  box-shadow: 0 0 8px var(--success-glow);
+}
+
+.ff-stage.current {
+  opacity: 1;
+  filter: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 12px var(--accent-glow);
+  transform: scale(1.05);
+}
+
+.ff-stage.final-max {
+  border-color: #FFD700;
+  box-shadow: 0 0 20px rgba(255,215,0,0.4);
+  animation: giftGlow 2s ease infinite;
+}
+
+.ff-stage .ff-icon { font-size: 24px; }
+.ff-stage .ff-label {
+  font-size: 8px;
+  color: var(--text-secondary);
+  margin-top: 2px;
+  white-space: nowrap;
+}
+
+.ff-stage.unlocked .ff-label { color: var(--success); }
+.ff-stage.current .ff-label { color: var(--accent); font-weight: 700; }
+
+.ff-divider {
+  font-size: 14px;
+  color: var(--text-secondary);
+  padding-bottom: 20px;
+}
+
+.ff-final-char {
+  margin: 0 auto 20px;
+  position: relative;
+  display: inline-block;
+}
+
+.ff-aura-ring {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 200px;
+  height: 200px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,215,0,0.2), rgba(255,69,0,0.1), transparent 70%);
+  animation: auraPulse 2s ease infinite;
+}
+
+.ff-char-display {
+  position: relative;
+  z-index: 2;
+  font-size: 80px;
+  line-height: 1;
+  filter: drop-shadow(0 0 20px rgba(255,215,0,0.6));
+  animation: floatBob 3s ease-in-out infinite;
+}
+
+@keyframes floatBob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+
+.ff-title-text {
+  font-size: 22px;
+  font-weight: 900;
+  background: linear-gradient(90deg, #FFD700, #FF6347, #FFD700);
+  background-size: 200% 200%;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: gradientShift 3s ease infinite;
+  margin-bottom: 4px;
+}
+
+.ff-subtitle {
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin-bottom: 16px;
+}
+
+.ff-equip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  margin-bottom: 16px;
+}
+
+.ff-equip-tag {
+  background: rgba(255,215,0,0.1);
+  border: 1px solid rgba(255,215,0,0.3);
+  border-radius: 20px;
+  padding: 4px 12px;
+  font-size: 11px;
+  color: #FFD700;
+}
+
+.ff-progress-text {
+  font-size: 13px;
+  color: var(--text-secondary);
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--card-border);
+}
+
+.ff-progress-text strong {
+  color: var(--accent);
+}
+
+/* === CALENDAR === */
+.btn-calendar {
+  position: absolute;
+  top: 0;
+  right: 0;
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 10px;
+  padding: 8px 12px;
+  color: var(--text-primary);
+  font-size: 18px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  backdrop-filter: blur(10px);
+  line-height: 1;
+}
+
+.btn-calendar:hover {
+  border-color: var(--accent);
+  box-shadow: 0 0 12px var(--accent-glow);
+}
+
+.cal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.cal-header h3 {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.cal-nav {
+  background: none;
+  border: 1px solid var(--card-border);
+  color: var(--text-primary);
+  border-radius: 8px;
+  padding: 6px 12px;
+  cursor: pointer;
+  font-size: 16px;
+  transition: all 0.2s ease;
+}
+
+.cal-nav:hover {
+  border-color: var(--accent);
+  background: rgba(255,255,255,0.05);
+}
+
+.cal-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+  margin-bottom: 4px;
+}
+
+.cal-weekday {
+  text-align: center;
+  font-size: 10px;
+  color: var(--text-secondary);
+  padding: 4px 0;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 3px;
+}
+
+.cal-day {
+  aspect-ratio: 1;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  position: relative;
+  transition: all 0.2s ease;
+  cursor: default;
+  border: 1px solid transparent;
+}
+
+.cal-day.empty { background: none; }
+
+.cal-day.has-data { cursor: pointer; }
+.cal-day.has-data:hover {
+  border-color: var(--accent);
+  transform: scale(1.1);
+  z-index: 2;
+}
+
+.cal-day .day-num {
+  font-weight: 600;
+  font-size: 11px;
+  line-height: 1;
+}
+
+.cal-day .day-pts {
+  font-size: 8px;
+  font-weight: 700;
+  margin-top: 1px;
+  line-height: 1;
+}
+
+.cal-day.today {
+  border: 2px solid var(--accent);
+  box-shadow: 0 0 8px var(--accent-glow);
+}
+
+/* Heatmap colors based on points */
+.cal-day.heat-0 { background: rgba(255,255,255,0.03); }
+.cal-day.heat-1 { background: rgba(46,204,113,0.15); }
+.cal-day.heat-1 .day-pts { color: #2ecc71; }
+.cal-day.heat-2 { background: rgba(46,204,113,0.3); }
+.cal-day.heat-2 .day-pts { color: #2ecc71; }
+.cal-day.heat-3 { background: rgba(52,152,219,0.3); }
+.cal-day.heat-3 .day-pts { color: #3498db; }
+.cal-day.heat-4 { background: rgba(155,89,182,0.35); }
+.cal-day.heat-4 .day-pts { color: #9b59b6; }
+.cal-day.heat-5 { background: rgba(243,156,18,0.35); }
+.cal-day.heat-5 .day-pts { color: #f39c12; }
+
+.cal-legend {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 12px;
+  font-size: 10px;
+  color: var(--text-secondary);
+}
+
+.cal-legend-box {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+
+.cal-month-total {
+  text-align: center;
+  margin-top: 12px;
+  padding: 10px;
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 10px;
+}
+
+.cal-month-total .total-label {
+  font-size: 11px;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.cal-month-total .total-value {
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.cal-detail {
+  display: none;
+  margin-top: 12px;
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 10px;
+  padding: 12px;
+  animation: modalPop 0.3s ease;
+}
+
+.cal-detail.active { display: block; }
+
+.cal-detail-date {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent);
+  margin-bottom: 8px;
+}
+
+.cal-detail-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 5px 0;
+  font-size: 12px;
+  border-bottom: 1px solid rgba(255,255,255,0.04);
+}
+
+.cal-detail-row:last-child { border-bottom: none; }
+
+.cal-detail-row .quest-label { color: var(--text-secondary); }
+.cal-detail-row .quest-pts { font-weight: 700; color: var(--success); }
+.cal-detail-row.bonus .quest-label { color: var(--accent); }
+.cal-detail-row.bonus .quest-pts { color: var(--accent); }
+.cal-detail-row.milestone .quest-pts { color: #9b59b6; }
+
+.cal-detail-total {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--card-border);
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.cal-detail-total .quest-pts { color: var(--accent); }
+
+/* === RESPONSIVE === */
+@media (max-width: 400px) {
+  .stats-bar { gap: 8px; }
+  .stat-item { min-width: 75px; padding: 8px 10px; }
+  .stat-item .stat-value { font-size: 18px; }
+  .quest-card { padding: 12px 14px; gap: 10px; }
+  .quest-icon { width: 38px; height: 38px; font-size: 18px; }
+  .quest-counter { font-size: 16px; }
+  .celebration-text { font-size: 28px; }
+}
+</style>
+</head>
+<body>
+
+<div class="app-container">
+  <!-- Header -->
+  <div class="header">
+    <button class="btn-calendar" id="btnCalendar">📅</button>
+    <h1>DAILY QUEST</h1>
+    <div class="stats-bar">
+      <div class="stat-item">
+        <div class="stat-label">Level</div>
+        <div class="stat-value level" id="levelDisplay">1</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-label">Points</div>
+        <div class="stat-value" id="pointsDisplay">0</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-label">Streak</div>
+        <div class="stat-value streak" id="streakDisplay">0</div>
+      </div>
+    </div>
+
+    <!-- Level Progress Bar -->
+    <div class="level-bar-container">
+      <div class="level-bar" id="levelBar" style="width: 0%"></div>
+    </div>
+    <div class="level-info">
+      <span id="levelLabel">Lv.1 Beginner</span>
+      <span id="xpLabel">0 / 100 XP</span>
+    </div>
+  </div>
+
+  <div class="today-date" id="todayDate"></div>
+
+  <!-- Character -->
+  <div class="character-section">
+    <div class="character-stage" id="characterStage">
+      <div class="char-container" id="charSvgContainer"></div>
+      <div class="char-title" id="charTitle">Novice Adventurer</div>
+      <div class="char-equipment" id="charEquipment">Wooden Stick &bull; Cloth Shirt</div>
+    </div>
+    <div class="char-info-popup" id="charInfoPopup"></div>
+    <button class="btn-final-form" id="btnFinalForm">🔮 Final Form</button>
+  </div>
+
+  <!-- Daily Progress Ring -->
+  <div class="daily-progress">
+    <div class="progress-ring-container">
+      <svg class="progress-ring" width="120" height="120">
+        <defs>
+          <linearGradient id="progressGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" style="stop-color:#9b59b6" />
+            <stop offset="50%" style="stop-color:#3498db" />
+            <stop offset="100%" style="stop-color:#2ecc71" />
+          </linearGradient>
+        </defs>
+        <circle class="progress-ring-bg" cx="60" cy="60" r="50" />
+        <circle class="progress-ring-fill" id="progressRing" cx="60" cy="60" r="50"
+                stroke-dasharray="314.16" stroke-dashoffset="314.16" />
+      </svg>
+      <div class="progress-text">
+        <div class="number" id="dailyDone">0/0</div>
+        <div class="label">Today</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- All Complete Banner -->
+  <div class="all-complete-banner" id="allCompleteBanner">
+    <div class="banner-icon">🏆</div>
+    <div class="banner-text">ALL QUESTS COMPLETE!</div>
+    <div class="banner-sub">+50 bonus points earned!</div>
+  </div>
+
+  <!-- Quest List -->
+  <div class="quest-list" id="questList"></div>
+
+  <!-- Buttons -->
+  <div class="btn-row">
+    <button class="btn" id="btnSettings">⚙️ Settings</button>
+    <button class="btn" id="btnRewards">🛒 Shop</button>
+    <button class="btn" id="btnReset">🔄 Reset Today</button>
+  </div>
+
+  <!-- Earned Rewards -->
+  <div class="earned-rewards-section">
+    <h3>🎁 Earned Rewards</h3>
+    <div class="earned-tabs">
+      <button class="earned-tab active" id="tabUnclaimed">Unclaimed</button>
+      <button class="earned-tab" id="tabClaimed">Claimed</button>
+    </div>
+    <div id="earnedRewardsList"></div>
+  </div>
+
+  <!-- Badges -->
+  <div class="badges-section">
+    <h3>🏅 Achievements</h3>
+    <div class="badges-grid" id="badgesGrid"></div>
+  </div>
+</div>
+
+<!-- Settings Modal -->
+<div class="modal-overlay" id="settingsModal">
+  <div class="modal">
+    <button class="modal-close" id="btnCloseSettings">&times;</button>
+    <h2>⚙️ Quest Settings</h2>
+    <div id="settingsForm"></div>
+    <button class="btn-add-quest" id="btnAddQuest">+ Add New Quest</button>
+    <hr style="border:none;border-top:1px solid var(--card-border);margin:20px 0;">
+    <h2>🛒 Shop Rewards</h2>
+    <p style="color:var(--text-secondary);font-size:12px;margin-bottom:12px;text-align:center;">Set cost and quantity for each reward</p>
+    <div id="rewardSettingsForm"></div>
+    <button class="btn-add-quest" id="btnAddReward">+ Add Reward</button>
+    <button class="btn-save" id="btnSaveSettings">Save All Changes</button>
+  </div>
+</div>
+
+<!-- Shop Modal -->
+<div class="modal-overlay" id="rewardsModal">
+  <div class="modal">
+    <button class="modal-close" id="btnCloseRewards">&times;</button>
+    <h2>🛒 Reward Shop</h2>
+    <div class="shop-points">💰 <span id="shopPoints">0</span> pts available</div>
+    <div class="shop-grid" id="shopGrid"></div>
+  </div>
+</div>
+
+<!-- Milestone Modal -->
+<div class="modal-overlay" id="milestoneModal">
+  <div class="modal">
+    <div class="milestone-icon" id="milestoneIcon"></div>
+    <div class="milestone-title" id="milestoneTitle"></div>
+    <div class="milestone-desc" id="milestoneDesc"></div>
+    <div class="gift-box" id="giftBox">
+      <div class="gift-emoji" id="giftEmoji"></div>
+      <div class="gift-text" id="giftText"></div>
+    </div>
+    <button class="btn-milestone-close" id="btnCloseMilestone">Awesome! 🎉</button>
+  </div>
+</div>
+
+<!-- Final Form Modal -->
+<div class="modal-overlay" id="finalFormModal">
+  <div class="modal">
+    <button class="modal-close" id="btnCloseFinalForm">&times;</button>
+    <h2>🔮 Evolution Path</h2>
+    <div class="final-form-showcase" id="ffShowcase"></div>
+  </div>
+</div>
+
+<!-- Calendar Modal -->
+<div class="modal-overlay" id="calendarModal">
+  <div class="modal">
+    <button class="modal-close" id="btnCloseCalendar">&times;</button>
+    <h2>📅 Point Calendar</h2>
+    <div class="cal-header">
+      <button class="cal-nav" id="calPrev">◀</button>
+      <h3 id="calMonthLabel"></h3>
+      <button class="cal-nav" id="calNext">▶</button>
+    </div>
+    <div class="cal-weekdays">
+      <div class="cal-weekday">Sun</div>
+      <div class="cal-weekday">Mon</div>
+      <div class="cal-weekday">Tue</div>
+      <div class="cal-weekday">Wed</div>
+      <div class="cal-weekday">Thu</div>
+      <div class="cal-weekday">Fri</div>
+      <div class="cal-weekday">Sat</div>
+    </div>
+    <div class="cal-grid" id="calGrid"></div>
+    <div class="cal-legend">
+      <span>Less</span>
+      <div class="cal-legend-box heat-0" style="background:rgba(255,255,255,0.03)"></div>
+      <div class="cal-legend-box" style="background:rgba(46,204,113,0.15)"></div>
+      <div class="cal-legend-box" style="background:rgba(46,204,113,0.3)"></div>
+      <div class="cal-legend-box" style="background:rgba(52,152,219,0.3)"></div>
+      <div class="cal-legend-box" style="background:rgba(155,89,182,0.35)"></div>
+      <div class="cal-legend-box" style="background:rgba(243,156,18,0.35)"></div>
+      <span>More</span>
+    </div>
+    <div class="cal-detail" id="calDetail"></div>
+    <div class="cal-month-total">
+      <div class="total-label">Monthly Points</div>
+      <div class="total-value" id="calMonthTotal">0</div>
+    </div>
+  </div>
+</div>
+
+<!-- Celebration Overlay -->
+<div class="celebration-overlay" id="celebrationOverlay">
+  <div>
+    <div class="celebration-text">QUEST COMPLETE!</div>
+    <div class="celebration-sub">+50 Bonus Points 🎉</div>
+  </div>
+</div>
+
+<script>
+// ===== DEFAULT DATA =====
+const DEFAULT_QUESTS = [
+  { id: 'q1', name: '운동하기', desc: '50분 이상 운동', icon: '💪', goal: 300, color: '#e74c3c' },
+  { id: 'q2', name: '책 읽기', desc: '매일 독서하기', icon: '📖', goal: 300, color: '#3498db' },
+  { id: 'q3', name: '출근하기', desc: '매일 출근 체크', icon: '🏢', goal: 300, color: '#2ecc71' },
+  { id: 'q4', name: '물 2L 마시기', desc: '하루 2리터 이상', icon: '💧', goal: 300, color: '#9b59b6' },
+  { id: 'q5', name: '명상/스트레칭', desc: '몸과 마음 관리', icon: '🧘', goal: 300, color: '#f39c12' },
+];
+
+const DEFAULT_REWARDS = [
+  { name: '카페 가기! ☕',        cost: 50,   maxQty: 10, remaining: 10 },
+  { name: '디저트 먹기! 🍰',     cost: 80,   maxQty: 8,  remaining: 8 },
+  { name: '치킨 사먹기! 🍗',     cost: 150,  maxQty: 5,  remaining: 5 },
+  { name: '영화 보러가기! 🎬',   cost: 200,  maxQty: 3,  remaining: 3 },
+  { name: '맛집 탐방! 🍽️',      cost: 400,  maxQty: 2,  remaining: 2 },
+  { name: '쇼핑하기! 🛍️',       cost: 500,  maxQty: 2,  remaining: 2 },
+  { name: '마사지 받기! 💆',     cost: 800,  maxQty: 1,  remaining: 1 },
+  { name: '게임 시간! 🎮',       cost: 1000, maxQty: 1,  remaining: 1 },
+  { name: '새 책 사기! 📚',      cost: 1500, maxQty: 1,  remaining: 1 },
+  { name: '여행 계획 세우기! ✈️', cost: 2000, maxQty: 1,  remaining: 1 },
+];
+
+const TIER_INFO = {
+  common:    { label: 'Common',    color: '#95a5a6', icon: '⚪' },
+  uncommon:  { label: 'Uncommon',  color: '#2ecc71', icon: '🟢' },
+  rare:      { label: 'Rare',      color: '#3498db', icon: '🔵' },
+  epic:      { label: 'Epic',      color: '#9b59b6', icon: '🟣' },
+  legendary: { label: 'Legendary', color: '#f39c12', icon: '🟡' },
+};
+
+function getRewardTier(cost) {
+  if (cost >= 1500) return 'legendary';
+  if (cost >= 800) return 'epic';
+  if (cost >= 400) return 'rare';
+  if (cost >= 150) return 'uncommon';
+  return 'common';
+}
+
+const MILESTONE_BONUS = { 10: 30, 30: 80, 50: 150, 100: 300, 150: 500, 200: 800, 250: 1000, 300: 1500, 365: 2000 };
+
+const MILESTONES = [10, 30, 50, 100, 150, 200, 250, 300, 365];
+
+// Per-quest unique achievement icons (aligned with character evolution stages)
+const QUEST_BADGES = {
+  '운동하기': [
+    { count: 7,   icon: '🏃', name: 'First Week Runner' },
+    { count: 30,  icon: '💪', name: 'Muscle Builder' },
+    { count: 60,  icon: '🥊', name: 'Fighter' },
+    { count: 100, icon: '🏋️', name: 'Iron Lifter' },
+    { count: 150, icon: '🦾', name: 'Steel Body' },
+    { count: 200, icon: '🥇', name: 'Gold Athlete' },
+    { count: 300, icon: '⚡', name: 'Thunder Warrior' },
+    { count: 365, icon: '🏆', name: 'Legendary Athlete' },
+  ],
+  '책 읽기': [
+    { count: 7,   icon: '📖', name: 'Page Turner' },
+    { count: 30,  icon: '📚', name: 'Bookworm' },
+    { count: 60,  icon: '🎓', name: 'Scholar' },
+    { count: 100, icon: '🧠', name: 'Big Brain' },
+    { count: 150, icon: '📜', name: 'Sage' },
+    { count: 200, icon: '🦉', name: 'Wise Owl' },
+    { count: 300, icon: '🔮', name: 'Oracle' },
+    { count: 365, icon: '🌌', name: 'Enlightened' },
+  ],
+  '출근하기': [
+    { count: 7,   icon: '🚶', name: 'First Commute' },
+    { count: 30,  icon: '🏢', name: 'Office Regular' },
+    { count: 60,  icon: '💼', name: 'Professional' },
+    { count: 100, icon: '📊', name: 'Top Performer' },
+    { count: 150, icon: '🎖️', name: 'Decorated' },
+    { count: 200, icon: '👔', name: 'Executive' },
+    { count: 300, icon: '🏛️', name: 'Institution' },
+    { count: 365, icon: '👑', name: 'CEO Material' },
+  ],
+  '물 2L 마시기': [
+    { count: 7,   icon: '💧', name: 'First Drops' },
+    { count: 30,  icon: '🚰', name: 'Hydrated' },
+    { count: 60,  icon: '🌊', name: 'Water Flow' },
+    { count: 100, icon: '🐟', name: 'Aqua Master' },
+    { count: 150, icon: '🧊', name: 'Crystal Clear' },
+    { count: 200, icon: '🐳', name: 'Ocean King' },
+    { count: 300, icon: '🌈', name: 'Rainbow Falls' },
+    { count: 365, icon: '🔱', name: 'Poseidon' },
+  ],
+  '명상/스트레칭': [
+    { count: 7,   icon: '🧘', name: 'First Breath' },
+    { count: 30,  icon: '🕊️', name: 'Inner Peace' },
+    { count: 60,  icon: '🌸', name: 'Blooming' },
+    { count: 100, icon: '☯️', name: 'Balance' },
+    { count: 150, icon: '🌙', name: 'Moonlit' },
+    { count: 200, icon: '✨', name: 'Radiant' },
+    { count: 300, icon: '🌀', name: 'Transcendent' },
+    { count: 365, icon: '☀️', name: 'Enlightened Soul' },
+  ],
+};
+
+// Default badges for custom quests
+const DEFAULT_BADGES = [
+  { count: 7,   icon: '🌱', name: 'Seedling' },
+  { count: 30,  icon: '🌿', name: 'Growing' },
+  { count: 60,  icon: '🌳', name: 'Rooted' },
+  { count: 100, icon: '⭐', name: 'Star' },
+  { count: 150, icon: '🌟', name: 'Shining' },
+  { count: 200, icon: '💎', name: 'Diamond' },
+  { count: 300, icon: '🔥', name: 'Blazing' },
+  { count: 365, icon: '🎯', name: 'Perfect Year' },
+];
+
+const LEVEL_TITLES = [
+  'Beginner', 'Novice', 'Apprentice', 'Warrior', 'Knight',
+  'Hero', 'Champion', 'Legend', 'Master', 'Grandmaster',
+  'Mythic', 'Immortal', 'Divine', 'Transcendent', 'Ultimate'
+];
+
+// ===== CHARACTER EVOLUTION DATA =====
+const CHAR_STAGES = [
+  { // Lv 1-2: Novice Adventurer
+    title: 'Novice Adventurer',
+    weapon: '🏒', weaponName: 'Wooden Stick',
+    armor: 'Cloth Shirt',
+    helmet: null,
+    shield: false,
+    wings: false,
+    aura: false,
+    headColor: '#fdd',
+    torsoColor: '#8B7355',
+    armColor: '#fdd',
+    legColor: '#6B5B45',
+    helmetColor: null,
+    weaponGlow: '',
+    auraColor: '',
+    auraSize: 0,
+    wingIcon: '',
+    torsoIcon: '',
+    titleColor: '#a0a0a0',
+  },
+  { // Lv 3-4: Apprentice Warrior
+    title: 'Apprentice Warrior',
+    weapon: '🗡️', weaponName: 'Dagger',
+    armor: 'Leather Armor',
+    helmet: true,
+    shield: false,
+    wings: false,
+    aura: false,
+    headColor: '#fdd',
+    torsoColor: '#8B4513',
+    armColor: '#A0522D',
+    legColor: '#654321',
+    helmetColor: '#8B4513',
+    weaponGlow: '',
+    auraColor: '',
+    auraSize: 0,
+    wingIcon: '',
+    torsoIcon: '',
+    titleColor: '#cd853f',
+  },
+  { // Lv 5-6: Warrior
+    title: 'Warrior',
+    weapon: '⚔️', weaponName: 'Iron Sword',
+    armor: 'Chain Mail',
+    helmet: true,
+    shield: false,
+    wings: false,
+    aura: false,
+    headColor: '#fdd',
+    torsoColor: '#708090',
+    armColor: '#808080',
+    legColor: '#5a5a5a',
+    helmetColor: '#708090',
+    weaponGlow: '0 0 8px rgba(200,200,220,0.5)',
+    auraColor: '',
+    auraSize: 0,
+    wingIcon: '',
+    torsoIcon: '',
+    titleColor: '#b0b0b0',
+  },
+  { // Lv 7-8: Knight
+    title: 'Knight',
+    weapon: '⚔️', weaponName: 'Long Sword',
+    armor: 'Plate Armor',
+    helmet: true,
+    shield: true,
+    wings: false,
+    aura: false,
+    headColor: '#fdd',
+    torsoColor: '#4682B4',
+    armColor: '#5F9EA0',
+    legColor: '#36648B',
+    helmetColor: '#4682B4',
+    weaponGlow: '0 0 12px rgba(70,130,180,0.6)',
+    auraColor: '',
+    auraSize: 0,
+    wingIcon: '',
+    torsoIcon: '🛡️',
+    titleColor: '#4682B4',
+  },
+  { // Lv 9-10: Holy Knight
+    title: 'Holy Knight',
+    weapon: '🌟', weaponName: 'Holy Blade',
+    armor: 'Golden Armor',
+    helmet: true,
+    shield: true,
+    wings: false,
+    aura: true,
+    headColor: '#fdd',
+    torsoColor: '#DAA520',
+    armColor: '#B8860B',
+    legColor: '#8B6914',
+    helmetColor: '#FFD700',
+    weaponGlow: '0 0 18px rgba(255,215,0,0.7)',
+    auraColor: 'rgba(255,215,0,0.15)',
+    auraSize: 120,
+    wingIcon: '',
+    torsoIcon: '✝️',
+    titleColor: '#FFD700',
+  },
+  { // Lv 11-12: Hero
+    title: 'Hero',
+    weapon: '⚔️', weaponName: 'Dual Blades',
+    armor: 'Hero Armor',
+    helmet: true,
+    shield: false,
+    wings: true,
+    aura: true,
+    headColor: '#fdd',
+    torsoColor: '#7B68EE',
+    armColor: '#6A5ACD',
+    legColor: '#483D8B',
+    helmetColor: '#9370DB',
+    weaponGlow: '0 0 20px rgba(123,104,238,0.7)',
+    auraColor: 'rgba(123,104,238,0.15)',
+    auraSize: 140,
+    wingIcon: '🪶',
+    torsoIcon: '⚜️',
+    titleColor: '#9370DB',
+  },
+  { // Lv 13-14: Legend
+    title: 'Legend',
+    weapon: '🔥', weaponName: 'Flame Sword',
+    armor: 'Legendary Armor',
+    helmet: true,
+    shield: false,
+    wings: true,
+    aura: true,
+    headColor: '#fdd',
+    torsoColor: '#DC143C',
+    armColor: '#B22222',
+    legColor: '#8B0000',
+    helmetColor: '#FF4500',
+    weaponGlow: '0 0 25px rgba(255,69,0,0.8)',
+    auraColor: 'rgba(255,69,0,0.2)',
+    auraSize: 160,
+    wingIcon: '🔥',
+    torsoIcon: '💠',
+    titleColor: '#FF4500',
+  },
+  { // Lv 15+: Divine Warrior
+    title: 'Divine Warrior',
+    weapon: '⚡', weaponName: 'Divine Weapon',
+    armor: 'Armor of Light',
+    helmet: true,
+    shield: false,
+    wings: true,
+    aura: true,
+    headColor: '#fff5ee',
+    torsoColor: 'linear-gradient(180deg, #FFD700, #FF6347)',
+    armColor: '#FFD700',
+    legColor: '#DAA520',
+    helmetColor: 'linear-gradient(180deg, #FFD700, #FF4500)',
+    weaponGlow: '0 0 30px rgba(255,255,100,0.9), 0 0 60px rgba(255,215,0,0.4)',
+    auraColor: 'rgba(255,215,0,0.25)',
+    auraSize: 180,
+    wingIcon: '👼',
+    torsoIcon: '🌟',
+    titleColor: '#FFD700',
+  },
+];
+
+function getCharStage(level) {
+  if (level <= 2) return CHAR_STAGES[0];
+  if (level <= 4) return CHAR_STAGES[1];
+  if (level <= 6) return CHAR_STAGES[2];
+  if (level <= 8) return CHAR_STAGES[3];
+  if (level <= 10) return CHAR_STAGES[4];
+  if (level <= 12) return CHAR_STAGES[5];
+  if (level <= 14) return CHAR_STAGES[6];
+  return CHAR_STAGES[7];
+}
+
+let prevLevel = 0;
+
+function buildCharSVG(stageIdx) {
+  // Colors per stage
+  var stages = [
+    // 0: Novice - simple cloth, stick
+    { skin:'#FDBCB4', hair:'#8B6914', shirt:'#8B7355', pants:'#6B5B45', boots:'#5a4a35',
+      helm:null, armor:null, cape:null, shoulderL:null, shoulderR:null,
+      weaponPath:'M88,55 L88,20 L90,18 L92,20 L92,55 Z', weaponFill:'#8B6914', weaponGlow:'',
+      shield:null, wings:null, aura:null, crown:null, particles:'' },
+    // 1: Apprentice - leather, dagger
+    { skin:'#FDBCB4', hair:'#8B6914', shirt:'#8B4513', pants:'#654321', boots:'#4a3520',
+      helm:'#7B5B3A', armor:'#A0522D', cape:null, shoulderL:'#7B5B3A', shoulderR:'#7B5B3A',
+      weaponPath:'M85,52 L82,18 L88,10 L90,12 L92,18 L89,52 Z', weaponFill:'#C0C0C0', weaponGlow:'',
+      shield:null, wings:null, aura:null, crown:null, particles:'' },
+    // 2: Warrior - chain mail, sword
+    { skin:'#FDBCB4', hair:'#5a4a35', shirt:'#708090', pants:'#5a5a6a', boots:'#4a4a55',
+      helm:'#808080', armor:'#A8A8A8', cape:null, shoulderL:'#909090', shoulderR:'#909090',
+      weaponPath:'M84,55 L82,10 L85,2 L88,0 L91,2 L94,10 L92,55 Z', weaponFill:'#D0D0D0', weaponGlow:'rgba(200,200,220,0.4)',
+      shield:null, wings:null, aura:null, crown:null, particles:'' },
+    // 3: Knight - plate, sword + shield
+    { skin:'#FDBCB4', hair:'#3a3a50', shirt:'#4682B4', pants:'#36648B', boots:'#2a4a6a',
+      helm:'#5B8DBE', armor:'#6CA6CD', cape:'#2F4F7F', shoulderL:'#5B8DBE', shoulderR:'#5B8DBE',
+      weaponPath:'M84,55 L80,8 L85,0 L88,-3 L91,0 L96,8 L92,55 Z', weaponFill:'#E0E8F0', weaponGlow:'rgba(70,130,180,0.5)',
+      shield:'#4682B4', wings:null, aura:null, crown:null, particles:'' },
+    // 4: Holy Knight - golden, holy blade
+    { skin:'#FDBCB4', hair:'#DAA520', shirt:'#DAA520', pants:'#B8860B', boots:'#8B6914',
+      helm:'#FFD700', armor:'#FFC125', cape:'#B8860B', shoulderL:'#FFD700', shoulderR:'#FFD700',
+      weaponPath:'M82,55 L78,5 L84,-5 L88,-10 L92,-5 L98,5 L94,55 Z', weaponFill:'#FFF8DC', weaponGlow:'rgba(255,215,0,0.7)',
+      shield:'#FFD700', wings:null, aura:'rgba(255,215,0,0.12)', crown:null, particles:'' },
+    // 5: Hero - purple, dual blades, wings
+    { skin:'#FDBCB4', hair:'#6A5ACD', shirt:'#7B68EE', pants:'#483D8B', boots:'#3a2d6b',
+      helm:'#9370DB', armor:'#8B7BEE', cape:'#6A5ACD', shoulderL:'#9370DB', shoulderR:'#9370DB',
+      weaponPath:'M82,55 L78,5 L84,-5 L88,-10 L92,-5 L98,5 L94,55 Z', weaponFill:'#D8D0FF', weaponGlow:'rgba(123,104,238,0.7)',
+      shield:null, wings:'#9370DB', aura:'rgba(123,104,238,0.12)', crown:null,
+      particles:'<circle cx="30" cy="40" r="2" fill="#9370DB" opacity="0.6"><animate attributeName="opacity" values="0.2;0.8;0.2" dur="2s" repeatCount="indefinite"/></circle><circle cx="150" cy="60" r="2" fill="#9370DB" opacity="0.4"><animate attributeName="opacity" values="0.4;1;0.4" dur="1.5s" repeatCount="indefinite"/></circle>' },
+    // 6: Legend - fire, flame sword, fire wings
+    { skin:'#FDBCB4', hair:'#FF4500', shirt:'#DC143C', pants:'#8B0000', boots:'#600000',
+      helm:'#FF4500', armor:'#FF3030', cape:'#8B0000', shoulderL:'#FF4500', shoulderR:'#FF4500',
+      weaponPath:'M80,55 L74,2 L82,-10 L88,-18 L94,-10 L102,2 L96,55 Z', weaponFill:'#FFD700', weaponGlow:'rgba(255,69,0,0.8)',
+      shield:null, wings:'#FF4500', aura:'rgba(255,69,0,0.15)', crown:null,
+      particles:'<circle cx="25" cy="35" r="2" fill="#FF4500" opacity="0.7"><animate attributeName="cy" values="35;25;35" dur="2s" repeatCount="indefinite"/></circle><circle cx="155" cy="50" r="3" fill="#FFD700" opacity="0.5"><animate attributeName="cy" values="50;38;50" dur="1.8s" repeatCount="indefinite"/></circle><circle cx="40" cy="90" r="2" fill="#FF6347" opacity="0.6"><animate attributeName="cy" values="90;80;90" dur="2.2s" repeatCount="indefinite"/></circle>' },
+    // 7: Divine Warrior - gold+white, divine weapon, angel wings, crown, full aura
+    { skin:'#FFF5EE', hair:'#FFD700', shirt:'#FFD700', pants:'#DAA520', boots:'#B8860B',
+      helm:'#FFD700', armor:'#FFF0C0', cape:'#FFD700', shoulderL:'#FFF0C0', shoulderR:'#FFF0C0',
+      weaponPath:'M78,55 L70,-2 L80,-15 L88,-25 L96,-15 L106,-2 L98,55 Z', weaponFill:'#FFFFFF', weaponGlow:'rgba(255,255,200,0.9)',
+      shield:null, wings:'#FFD700', aura:'rgba(255,215,0,0.2)', crown:'#FFD700',
+      particles:'<circle cx="20" cy="30" r="2" fill="#FFD700" opacity="0.8"><animate attributeName="opacity" values="0.3;1;0.3" dur="1.5s" repeatCount="indefinite"/></circle><circle cx="160" cy="45" r="3" fill="#FFF" opacity="0.6"><animate attributeName="opacity" values="0.2;0.9;0.2" dur="2s" repeatCount="indefinite"/></circle><circle cx="35" cy="85" r="2" fill="#FFD700" opacity="0.5"><animate attributeName="cy" values="85;72;85" dur="2s" repeatCount="indefinite"/></circle><circle cx="145" cy="80" r="2" fill="#FFF8DC" opacity="0.7"><animate attributeName="cy" values="80;68;80" dur="1.7s" repeatCount="indefinite"/></circle><circle cx="90" cy="15" r="2" fill="#FFF" opacity="0.4"><animate attributeName="opacity" values="0.2;1;0.2" dur="1.2s" repeatCount="indefinite"/></circle>' },
+  ];
+  var s = stages[stageIdx] || stages[0];
+  var svg = '<svg viewBox="0 0 180 220" width="180" height="220" xmlns="http://www.w3.org/2000/svg">';
+
+  // Defs - gradients
+  svg += '<defs>';
+  svg += '<radialGradient id="auraG"><stop offset="0%" stop-color="' + (s.aura || 'transparent') + '"/><stop offset="100%" stop-color="transparent"/></radialGradient>';
+  svg += '<linearGradient id="armorG" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="' + (s.armor || s.shirt) + '"/><stop offset="100%" stop-color="' + s.shirt + '"/></linearGradient>';
+  svg += '<linearGradient id="capeG" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="' + (s.cape || 'transparent') + '" stop-opacity="0.9"/><stop offset="100%" stop-color="' + (s.cape || 'transparent') + '" stop-opacity="0.3"/></linearGradient>';
+  if (s.weaponGlow) {
+    svg += '<filter id="wGlow"><feGaussianBlur stdDeviation="3" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>';
+  }
+  if (s.aura) {
+    svg += '<filter id="aGlow"><feGaussianBlur stdDeviation="8"/></filter>';
+  }
+  svg += '</defs>';
+
+  // Aura
+  if (s.aura) {
+    svg += '<ellipse cx="90" cy="110" rx="85" ry="90" fill="url(#auraG)" filter="url(#aGlow)" opacity="0.6"><animate attributeName="opacity" values="0.3;0.7;0.3" dur="2.5s" repeatCount="indefinite"/></ellipse>';
+  }
+
+  // Particles
+  svg += s.particles;
+
+  // Cape
+  if (s.cape) {
+    svg += '<path d="M65,95 Q60,140 55,185 L90,175 L125,185 Q120,140 115,95 Z" fill="url(#capeG)"/>';
+  }
+
+  // Wings
+  if (s.wings) {
+    var wc = s.wings;
+    // Left wing
+    svg += '<g opacity="0.85"><animate attributeName="opacity" values="0.7;0.95;0.7" dur="2.5s" repeatCount="indefinite"/>';
+    svg += '<path d="M65,90 Q30,70 5,40 Q10,55 15,75 Q20,60 8,30 Q15,50 25,80 Q35,85 55,90 Z" fill="' + wc + '" opacity="0.8"/>';
+    svg += '<path d="M65,95 Q35,85 10,60 Q25,85 55,100 Z" fill="' + wc + '" opacity="0.5"/>';
+    svg += '</g>';
+    // Right wing
+    svg += '<g opacity="0.85"><animate attributeName="opacity" values="0.7;0.95;0.7" dur="2.5s" repeatCount="indefinite"/>';
+    svg += '<path d="M115,90 Q150,70 175,40 Q170,55 165,75 Q160,60 172,30 Q165,50 155,80 Q145,85 125,90 Z" fill="' + wc + '" opacity="0.8"/>';
+    svg += '<path d="M115,95 Q145,85 170,60 Q155,85 125,100 Z" fill="' + wc + '" opacity="0.5"/>';
+    svg += '</g>';
+  }
+
+  // Legs
+  svg += '<rect x="75" y="155" width="14" height="35" rx="5" fill="' + s.pants + '"/>';
+  svg += '<rect x="93" y="155" width="14" height="35" rx="5" fill="' + s.pants + '"/>';
+  // Boots
+  svg += '<rect x="73" y="183" width="18" height="12" rx="5" fill="' + s.boots + '"/>';
+  svg += '<rect x="91" y="183" width="18" height="12" rx="5" fill="' + s.boots + '"/>';
+
+  // Body/Torso
+  svg += '<path d="M68,95 L68,158 L112,158 L112,95 Q105,88 90,86 Q75,88 68,95 Z" fill="url(#armorG)" stroke="' + (s.armor || s.shirt) + '" stroke-width="1" stroke-opacity="0.3"/>';
+
+  // Armor detail line
+  if (s.armor) {
+    svg += '<line x1="90" y1="95" x2="90" y2="155" stroke="' + s.shirt + '" stroke-width="1.5" opacity="0.4"/>';
+    svg += '<path d="M72,108 L108,108" stroke="' + s.shirt + '" stroke-width="1" opacity="0.3"/>';
+  }
+
+  // Belt
+  svg += '<rect x="68" y="148" width="44" height="8" rx="2" fill="' + s.boots + '" opacity="0.7"/>';
+  if (s.armor) svg += '<rect x="86" y="147" width="8" height="10" rx="2" fill="' + (s.helm || s.boots) + '"/>';
+
+  // Shoulder pads
+  if (s.shoulderL) {
+    svg += '<ellipse cx="65" cy="96" rx="12" ry="8" fill="' + s.shoulderL + '"/>';
+    svg += '<ellipse cx="115" cy="96" rx="12" ry="8" fill="' + s.shoulderR + '"/>';
+  }
+
+  // Left Arm
+  svg += '<rect x="53" y="98" width="14" height="42" rx="6" fill="' + s.skin + '"/>';
+  // Right Arm (weapon arm)
+  svg += '<rect x="113" y="98" width="14" height="42" rx="6" fill="' + s.skin + '"/>';
+
+  // Shield (left hand)
+  if (s.shield) {
+    svg += '<path d="M42,108 L42,138 Q42,150 55,152 Q68,150 68,138 L68,108 Z" fill="' + s.shield + '" stroke="#FFF" stroke-width="1" stroke-opacity="0.3"/>';
+    svg += '<line x1="55" y1="110" x2="55" y2="148" stroke="#FFF" stroke-width="1.5" opacity="0.4"/>';
+    svg += '<line x1="44" y1="125" x2="66" y2="125" stroke="#FFF" stroke-width="1" opacity="0.3"/>';
+  }
+
+  // Weapon (right hand)
+  svg += '<g transform="translate(120,98)"' + (s.weaponGlow ? ' filter="url(#wGlow)"' : '') + '>';
+  svg += '<path d="' + s.weaponPath + '" fill="' + s.weaponFill + '"/>';
+  // Weapon handle
+  svg += '<rect x="85" y="52" width="6" height="18" rx="2" fill="' + s.boots + '"/>';
+  // Crossguard
+  svg += '<rect x="80" y="50" width="16" height="5" rx="2" fill="' + (s.helm || '#888') + '"/>';
+  svg += '</g>';
+
+  // Neck
+  svg += '<rect x="84" y="78" width="12" height="12" rx="3" fill="' + s.skin + '"/>';
+
+  // Head
+  svg += '<circle cx="90" cy="68" r="22" fill="' + s.skin + '"/>';
+
+  // Hair (behind head)
+  svg += '<path d="M68,65 Q70,42 90,40 Q110,42 112,65 L112,58 Q110,40 90,38 Q70,40 68,58 Z" fill="' + s.hair + '"/>';
+
+  // Eyes
+  svg += '<ellipse cx="82" cy="70" rx="3" ry="3.5" fill="#333"/>';
+  svg += '<ellipse cx="98" cy="70" rx="3" ry="3.5" fill="#333"/>';
+  svg += '<circle cx="83" cy="69" r="1" fill="#FFF" opacity="0.7"/>';
+  svg += '<circle cx="99" cy="69" r="1" fill="#FFF" opacity="0.7"/>';
+
+  // Mouth
+  svg += '<path d="M85,77 Q90,80 95,77" fill="none" stroke="#c99" stroke-width="1.5" stroke-linecap="round"/>';
+
+  // Helmet
+  if (s.helm) {
+    svg += '<path d="M66,64 Q68,38 90,34 Q112,38 114,64 L112,60 Q110,42 90,38 Q70,42 68,60 Z" fill="' + s.helm + '"/>';
+    // Visor line
+    svg += '<path d="M70,64 L110,64" stroke="' + s.shirt + '" stroke-width="2" opacity="0.5"/>';
+    // Helmet crest
+    svg += '<path d="M88,34 L90,26 L92,34" fill="' + s.helm + '" stroke="' + (s.armor || s.helm) + '" stroke-width="1"/>';
+  }
+
+  // Crown (divine only)
+  if (s.crown) {
+    svg += '<path d="M74,48 L78,32 L82,42 L86,28 L90,40 L94,28 L98,42 L102,32 L106,48 Z" fill="' + s.crown + '" stroke="#FFF" stroke-width="0.5" opacity="0.9"/>';
+    svg += '<circle cx="86" cy="36" r="2" fill="#FF4500"/>';
+    svg += '<circle cx="90" cy="32" r="2.5" fill="#E0E0FF"/>';
+    svg += '<circle cx="94" cy="36" r="2" fill="#3498db"/>';
+  }
+
+  // Ground shadow
+  svg += '<ellipse cx="90" cy="198" rx="40" ry="6" fill="rgba(0,0,0,0.3)"/>';
+
+  svg += '</svg>';
+  return svg;
+}
+
+function renderCharacter() {
+  var lvl = getLevel().level;
+  var s = getCharStage(lvl);
+  var stageIdx = lvl <= 2 ? 0 : lvl <= 4 ? 1 : lvl <= 6 ? 2 : lvl <= 8 ? 3 : lvl <= 10 ? 4 : lvl <= 12 ? 5 : lvl <= 14 ? 6 : 7;
+
+  var container = document.getElementById('charSvgContainer');
+  if (!container) return;
+  container.innerHTML = buildCharSVG(stageIdx);
+
+  // Float animation for higher stages
+  if (stageIdx >= 4) {
+    container.classList.add('has-float');
+  } else {
+    container.classList.remove('has-float');
+  }
+
+  // Title & Equipment
+  document.getElementById('charTitle').textContent = s.title;
+  document.getElementById('charTitle').style.color = s.titleColor;
+  document.getElementById('charEquipment').textContent = s.weaponName + ' \u2022 ' + s.armor;
+
+  // Level-up animation
+  if (prevLevel > 0 && lvl > prevLevel) {
+    var stage = document.getElementById('characterStage');
+    stage.classList.add('levelup-anim');
+    setTimeout(function() { stage.classList.remove('levelup-anim'); }, 1200);
+    var rect = stage.getBoundingClientRect();
+    burstParticles(rect.left + rect.width / 2, rect.top + rect.height / 2, s.titleColor);
+    burstParticles(rect.left + rect.width / 2, rect.top + rect.height / 2, '#FFD700');
+  }
+  prevLevel = lvl;
+}
+
+function toggleCharInfo() {
+  const popup = document.getElementById('charInfoPopup');
+  if (popup.classList.contains('active')) {
+    popup.classList.remove('active');
+    return;
+  }
+  const { level } = getLevel();
+  const s = getCharStage(level);
+  const stageIdx = CHAR_STAGES.indexOf(s);
+  const nextStage = stageIdx < CHAR_STAGES.length - 1 ? CHAR_STAGES[stageIdx + 1] : null;
+  const nextLevelReq = [3, 5, 7, 9, 11, 13, 15, null];
+
+  popup.innerHTML = `
+    <h4>${s.title} Info</h4>
+    <div class="char-info-row"><span class="label">Class</span><span class="value">${s.title}</span></div>
+    <div class="char-info-row"><span class="label">Weapon</span><span class="value">${s.weapon} ${s.weaponName}</span></div>
+    <div class="char-info-row"><span class="label">Armor</span><span class="value">${s.armor}</span></div>
+    <div class="char-info-row"><span class="label">Shield</span><span class="value">${s.shield ? '🛡️ Equipped' : 'None'}</span></div>
+    <div class="char-info-row"><span class="label">Wings</span><span class="value">${s.wings ? s.wingIcon + ' Active' : 'None'}</span></div>
+    <div class="char-info-row"><span class="label">Aura</span><span class="value">${s.aura ? 'Active' : 'None'}</span></div>
+    ${nextStage ? `<div style="margin-top:10px;font-size:11px;color:var(--accent);">Next evolution: Lv.${nextLevelReq[stageIdx]} → ${nextStage.title}</div>` : `<div style="margin-top:10px;font-size:11px;color:#FFD700;">MAX EVOLUTION REACHED!</div>`}
+  `;
+  popup.classList.add('active');
+}
+
+// ===== STATE =====
+let state = loadState();
+
+function getToday() {
+  return new Date().toISOString().split('T')[0];
+}
+
+function loadState() {
+  var saved = localStorage.getItem('questAppState');
+  if (saved) {
+    var s = JSON.parse(saved);
+    if (!s.earnedRewards) s.earnedRewards = [];
+    // Migrate old string[] rewards to object[]
+    if (s.rewards && s.rewards.length > 0 && typeof s.rewards[0] === 'string') {
+      s.rewards = DEFAULT_REWARDS.slice();
+    }
+    return s;
+  }
+  return {
+    quests: DEFAULT_QUESTS,
+    rewards: DEFAULT_REWARDS.slice(),
+    completions: {},
+    points: 0,
+    streak: 0,
+    lastCompleteDate: null,
+    dailyBonusGiven: {},
+    earnedRewards: [],
+  };
+}
+
+function saveState() {
+  localStorage.setItem('questAppState', JSON.stringify(state));
+}
+
+// ===== AUDIO =====
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+function playDing() {
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(880, audioCtx.currentTime);
+  osc.frequency.exponentialRampToValueAtTime(1320, audioCtx.currentTime + 0.1);
+  gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.4);
+  osc.start(audioCtx.currentTime);
+  osc.stop(audioCtx.currentTime + 0.4);
+}
+
+function playFanfare() {
+  const notes = [523.25, 659.25, 783.99, 1046.50];
+  notes.forEach((freq, i) => {
+    setTimeout(() => {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      gain.gain.setValueAtTime(0.25, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.5);
+      osc.start(audioCtx.currentTime);
+      osc.stop(audioCtx.currentTime + 0.5);
+    }, i * 150);
+  });
+}
+
+function playMilestoneSound() {
+  const notes = [523.25, 587.33, 659.25, 783.99, 880, 1046.50];
+  notes.forEach((freq, i) => {
+    setTimeout(() => {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.6);
+      osc.start(audioCtx.currentTime);
+      osc.stop(audioCtx.currentTime + 0.6);
+    }, i * 120);
+  });
+}
+
+// ===== EFFECTS =====
+function showFloatingPoints(x, y, text) {
+  const el = document.createElement('div');
+  el.className = 'float-points';
+  el.textContent = text;
+  el.style.left = x + 'px';
+  el.style.top = y + 'px';
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 1200);
+}
+
+function burstParticles(x, y, color) {
+  const colors = [color, '#f39c12', '#e74c3c', '#3498db', '#2ecc71', '#9b59b6'];
+  for (let i = 0; i < 12; i++) {
+    const p = document.createElement('div');
+    p.className = 'particle';
+    const size = Math.random() * 8 + 4;
+    const angle = (Math.PI * 2 / 12) * i + Math.random() * 0.5;
+    const dist = Math.random() * 80 + 40;
+    const c = colors[Math.floor(Math.random() * colors.length)];
+    p.style.width = size + 'px';
+    p.style.height = size + 'px';
+    p.style.background = c;
+    p.style.boxShadow = `0 0 6px ${c}`;
+    p.style.left = x + 'px';
+    p.style.top = y + 'px';
+    document.body.appendChild(p);
+
+    const tx = Math.cos(angle) * dist;
+    const ty = Math.sin(angle) * dist;
+    p.animate([
+      { transform: 'translate(0, 0) scale(1)', opacity: 1 },
+      { transform: `translate(${tx}px, ${ty}px) scale(0)`, opacity: 0 }
+    ], { duration: 600 + Math.random() * 400, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+
+    setTimeout(() => p.remove(), 1000);
+  }
+}
+
+function fireCelebration() {
+  // Full screen confetti
+  const duration = 3000;
+  const end = Date.now() + duration;
+  const frame = () => {
+    confetti({ particleCount: 4, angle: 60, spread: 55, origin: { x: 0 }, colors: ['#f39c12', '#e74c3c', '#9b59b6', '#3498db', '#2ecc71'] });
+    confetti({ particleCount: 4, angle: 120, spread: 55, origin: { x: 1 }, colors: ['#f39c12', '#e74c3c', '#9b59b6', '#3498db', '#2ecc71'] });
+    if (Date.now() < end) requestAnimationFrame(frame);
+  };
+  frame();
+
+  // Center burst
+  confetti({ particleCount: 100, spread: 100, origin: { y: 0.6 }, colors: ['#f39c12', '#e74c3c', '#9b59b6', '#3498db', '#2ecc71'] });
+
+  // Show overlay
+  const overlay = document.getElementById('celebrationOverlay');
+  overlay.classList.add('active');
+  playFanfare();
+  setTimeout(() => overlay.classList.remove('active'), 3000);
+}
+
+function fireStarBurst() {
+  confetti({ particleCount: 50, spread: 70, origin: { y: 0.7 }, colors: ['#f39c12', '#e67e22'] });
+}
+
+// ===== RENDER =====
+function getCompletionCount(questId) {
+  if (!state.completions[questId]) return 0;
+  return Object.keys(state.completions[questId]).length;
+}
+
+function isTodayDone(questId) {
+  const today = getToday();
+  return state.completions[questId] && state.completions[questId][today];
+}
+
+function getLevel() {
+  const pts = state.points;
+  let level = 1;
+  let threshold = 100;
+  let totalNeeded = 0;
+  while (pts >= totalNeeded + threshold) {
+    totalNeeded += threshold;
+    level++;
+    threshold = level * 100;
+  }
+  const currentXP = pts - totalNeeded;
+  const nextThreshold = (level) * 100;
+  return { level, currentXP, nextThreshold, totalNeeded };
+}
+
+function renderHeader() {
+  const { level, currentXP, nextThreshold } = getLevel();
+  document.getElementById('levelDisplay').textContent = level;
+  document.getElementById('pointsDisplay').textContent = state.points.toLocaleString();
+  document.getElementById('streakDisplay').textContent = state.streak;
+
+  const pct = Math.min((currentXP / nextThreshold) * 100, 100);
+  document.getElementById('levelBar').style.width = pct + '%';
+  const titleIdx = Math.min(level - 1, LEVEL_TITLES.length - 1);
+  document.getElementById('levelLabel').textContent = `Lv.${level} ${LEVEL_TITLES[titleIdx]}`;
+  document.getElementById('xpLabel').textContent = `${currentXP} / ${nextThreshold} XP`;
+}
+
+function renderDate() {
+  const now = new Date();
+  const opts = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+  document.getElementById('todayDate').textContent = now.toLocaleDateString('ko-KR', opts);
+}
+
+function renderProgress() {
+  const total = state.quests.length;
+  const done = state.quests.filter(q => isTodayDone(q.id)).length;
+  document.getElementById('dailyDone').textContent = `${done}/${total}`;
+
+  const circumference = 2 * Math.PI * 50;
+  const offset = circumference - (done / total) * circumference;
+  document.getElementById('progressRing').style.strokeDashoffset = offset;
+
+  const banner = document.getElementById('allCompleteBanner');
+  if (done === total && total > 0) {
+    banner.classList.add('active');
+  } else {
+    banner.classList.remove('active');
+  }
+}
+
+function renderQuests() {
+  const list = document.getElementById('questList');
+  list.innerHTML = '';
+
+  state.quests.forEach(quest => {
+    const done = isTodayDone(quest.id);
+    const count = getCompletionCount(quest.id);
+    const card = document.createElement('div');
+    card.className = `quest-card${done ? ' completed' : ''}`;
+    card.innerHTML = `
+      <div class="quest-icon" style="background:${done ? 'var(--success)' : `rgba(255,255,255,0.08)`}">${done ? '✅' : quest.icon}</div>
+      <div class="quest-info">
+        <div class="quest-name">${quest.name}</div>
+        <div class="quest-desc">${quest.desc}</div>
+      </div>
+      <div class="quest-progress">
+        <div class="quest-counter"><span class="current">${count}</span>/${quest.goal}</div>
+        <div class="quest-target">${done ? 'Done!' : 'Tap to complete'}</div>
+      </div>
+    `;
+
+    if (!done) {
+      card.addEventListener('click', (e) => completeQuest(quest.id, e, card));
+    }
+
+    list.appendChild(card);
+  });
+}
+
+function renderBadges() {
+  var grid = document.getElementById('badgesGrid');
+  if (!grid) return;
+  grid.innerHTML = '';
+
+  state.quests.forEach(function(quest) {
+    var count = getCompletionCount(quest.id);
+    var badges = QUEST_BADGES[quest.name] || DEFAULT_BADGES;
+
+    // Quest section header
+    var header = document.createElement('div');
+    header.style.cssText = 'width:100%;font-size:12px;color:var(--text-secondary);margin-top:12px;margin-bottom:6px;display:flex;align-items:center;gap:6px;';
+    header.innerHTML = '<span style="font-size:16px">' + quest.icon + '</span> ' + quest.name + ' <span style="color:var(--accent);font-size:11px">(' + count + ' days)</span>';
+    grid.appendChild(header);
+
+    badges.forEach(function(badge) {
+      var earned = count >= badge.count;
+      var el = document.createElement('div');
+      el.className = 'badge ' + (earned ? 'earned' : 'locked');
+      el.innerHTML = badge.icon;
+      el.title = badge.name + ' (' + badge.count + ' days)' + (earned ? ' \u2714' : '');
+      grid.appendChild(el);
+    });
+  });
+}
+
+// ===== ACTIONS =====
+function completeQuest(questId, event, cardEl) {
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+
+  const today = getToday();
+  if (!state.completions[questId]) state.completions[questId] = {};
+  state.completions[questId][today] = true;
+  state.points += 10;
+
+  // Bounce animation
+  cardEl.classList.add('bounce');
+  setTimeout(() => cardEl.classList.remove('bounce'), 600);
+
+  // Floating points
+  const rect = cardEl.getBoundingClientRect();
+  showFloatingPoints(rect.right - 40, rect.top, '+10');
+
+  // Particle burst
+  burstParticles(rect.left + rect.width / 2, rect.top + rect.height / 2, '#f39c12');
+
+  // Sound
+  playDing();
+
+  saveState();
+
+  // Check milestone
+  const count = getCompletionCount(questId);
+  const quest = state.quests.find(q => q.id === questId);
+  if (MILESTONES.includes(count)) {
+    setTimeout(() => showMilestone(quest, count), 800);
+  }
+
+  // Check if all done today
+  const allDone = state.quests.every(q => isTodayDone(q.id));
+  if (allDone && !state.dailyBonusGiven[today]) {
+    state.dailyBonusGiven[today] = true;
+    state.points += 50;
+
+    // Update streak
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    const yesterdayStr = yesterday.toISOString().split('T')[0];
+    if (state.lastCompleteDate === yesterdayStr || state.lastCompleteDate === today) {
+      state.streak++;
+    } else if (state.lastCompleteDate !== today) {
+      state.streak = 1;
+    }
+    state.lastCompleteDate = today;
+
+    saveState();
+    setTimeout(() => fireCelebration(), 600);
+  }
+
+  saveState();
+  render();
+}
+
+function showMilestone(quest, count) {
+  var bonus = MILESTONE_BONUS[count] || 50;
+  state.points += bonus;
+
+  document.getElementById('milestoneIcon').textContent = quest.icon;
+  document.getElementById('milestoneTitle').textContent = quest.name + ' x' + count + ' Reached!';
+  document.getElementById('milestoneDesc').textContent = 'Amazing! You completed "' + quest.name + '" ' + count + ' times!';
+  document.getElementById('giftEmoji').textContent = '💰';
+  document.getElementById('giftText').textContent = '+' + bonus + ' Bonus Points!';
+  document.getElementById('milestoneModal').classList.add('active');
+
+  saveState();
+  renderHeader();
+
+  playMilestoneSound();
+  fireStarBurst();
+}
+
+function closeMilestone() {
+  document.getElementById('milestoneModal').classList.remove('active');
+}
+
+// ===== EARNED REWARDS =====
+var earnedFilter = 'unclaimed';
+
+function renderEarnedRewards() {
+  var list = document.getElementById('earnedRewardsList');
+  if (!list) return;
+  list.innerHTML = '';
+
+  var filtered = (state.earnedRewards || []).filter(function(r) {
+    return earnedFilter === 'unclaimed' ? !r.claimed : r.claimed;
+  });
+
+  // Update tab counts
+  var unclaimedCount = (state.earnedRewards || []).filter(function(r) { return !r.claimed; }).length;
+  var claimedCount = (state.earnedRewards || []).filter(function(r) { return r.claimed; }).length;
+  var tabUnclaimed = document.getElementById('tabUnclaimed');
+  var tabClaimed = document.getElementById('tabClaimed');
+  if (tabUnclaimed) tabUnclaimed.textContent = 'Unclaimed (' + unclaimedCount + ')';
+  if (tabClaimed) tabClaimed.textContent = 'Claimed (' + claimedCount + ')';
+
+  if (filtered.length === 0) {
+    var empty = document.createElement('div');
+    empty.className = 'earned-empty';
+    empty.textContent = earnedFilter === 'unclaimed'
+      ? 'No unclaimed rewards yet. Complete milestones to earn rewards!'
+      : 'No claimed rewards yet.';
+    list.appendChild(empty);
+    return;
+  }
+
+  filtered.forEach(function(r, idx) {
+    var realIdx = state.earnedRewards.indexOf(r);
+    var card = document.createElement('div');
+    card.className = 'earned-reward-card ' + (r.claimed ? 'claimed' : 'unclaimed');
+
+    var icon = document.createElement('div');
+    icon.className = 'earned-reward-icon';
+    icon.textContent = r.claimed ? '✅' : '🎁';
+
+    var info = document.createElement('div');
+    info.className = 'earned-reward-info';
+
+    var name = document.createElement('div');
+    name.className = 'earned-reward-name';
+    name.textContent = r.reward;
+
+    var meta = document.createElement('div');
+    meta.className = 'earned-reward-meta';
+    meta.textContent = (r.questIcon || '') + ' ' + r.questName + ' x' + r.count + ' \u2022 ' + r.date;
+
+    info.appendChild(name);
+    info.appendChild(meta);
+
+    var btn = document.createElement('button');
+    btn.className = 'btn-claim ' + (r.claimed ? 'claimed' : 'unclaimed');
+    btn.textContent = r.claimed ? 'Claimed ✓' : 'Claim!';
+    if (!r.claimed) {
+      (function(i) {
+        btn.addEventListener('click', function() { claimReward(i); });
+      })(realIdx);
+    }
+
+    card.appendChild(icon);
+    card.appendChild(info);
+    card.appendChild(btn);
+    list.appendChild(card);
+  });
+}
+
+function claimReward(idx) {
+  if (!state.earnedRewards[idx] || state.earnedRewards[idx].claimed) return;
+  state.earnedRewards[idx].claimed = true;
+  saveState();
+
+  // Celebration effect
+  if (typeof confetti === 'function') {
+    confetti({ particleCount: 40, spread: 60, origin: { y: 0.7 }, colors: ['#f39c12', '#e67e22', '#2ecc71'] });
+  }
+  try { playDing(); } catch(e) {}
+
+  renderEarnedRewards();
+}
+
+function resetToday() {
+  const today = getToday();
+  state.quests.forEach(q => {
+    if (state.completions[q.id] && state.completions[q.id][today]) {
+      delete state.completions[q.id][today];
+      state.points = Math.max(0, state.points - 10);
+    }
+  });
+  if (state.dailyBonusGiven[today]) {
+    delete state.dailyBonusGiven[today];
+    state.points = Math.max(0, state.points - 50);
+  }
+  saveState();
+  render();
+}
+
+// ===== SETTINGS =====
+function openSettings() {
+  // Quest settings
+  var form = document.getElementById('settingsForm');
+  form.innerHTML = '';
+  state.quests.forEach(function(q, i) {
+    var div = document.createElement('div');
+    div.className = 'settings-quest';
+    div.dataset.index = i;
+    div.innerHTML =
+      '<label>Quest Name</label>' +
+      '<input type="text" class="sq-name" value="' + q.name + '" />' +
+      '<label>Description</label>' +
+      '<input type="text" class="sq-desc" value="' + q.desc + '" />' +
+      '<div class="settings-row">' +
+        '<div style="flex:1"><label>Icon (emoji)</label><input type="text" class="sq-icon" value="' + q.icon + '" /></div>' +
+        '<div style="flex:1"><label>Goal (days)</label><input type="number" class="sq-goal" value="' + q.goal + '" min="1" /></div>' +
+      '</div>';
+    if (state.quests.length > 1) {
+      var delBtn = document.createElement('button');
+      delBtn.className = 'btn-delete';
+      delBtn.textContent = 'Remove Quest';
+      (function(idx) { delBtn.addEventListener('click', function() { removeQuest(idx); }); })(i);
+      div.appendChild(delBtn);
+    }
+    form.appendChild(div);
+  });
+
+  // Reward settings
+  var rForm = document.getElementById('rewardSettingsForm');
+  rForm.innerHTML = '';
+  state.rewards.forEach(function(r, i) {
+    var tier = getRewardTier(r.cost);
+    var info = TIER_INFO[tier];
+    var div = document.createElement('div');
+    div.className = 'settings-quest';
+    div.style.borderLeft = '3px solid ' + info.color;
+    div.innerHTML =
+      '<label>Reward Name</label>' +
+      '<input type="text" class="sr-name" value="' + r.name + '" />' +
+      '<div class="settings-row">' +
+        '<div style="flex:1"><label>Cost (pts)</label><input type="number" class="sr-cost" value="' + r.cost + '" min="1" /></div>' +
+        '<div style="flex:1"><label>Max Qty</label><input type="number" class="sr-qty" value="' + r.maxQty + '" min="1" /></div>' +
+      '</div>' +
+      '<div style="font-size:11px;color:' + info.color + ';margin-top:4px;">' + info.icon + ' ' + info.label + ' \u2022 ' + r.remaining + '/' + r.maxQty + ' remaining</div>';
+    if (state.rewards.length > 1) {
+      var delBtn = document.createElement('button');
+      delBtn.className = 'btn-delete';
+      delBtn.textContent = 'Remove Reward';
+      (function(idx) { delBtn.addEventListener('click', function() { removeRewardSetting(idx); }); })(i);
+      div.appendChild(delBtn);
+    }
+    rForm.appendChild(div);
+  });
+
+  document.getElementById('settingsModal').classList.add('active');
+}
+
+function closeSettings() {
+  document.getElementById('settingsModal').classList.remove('active');
+}
+
+function addQuestSetting() {
+  const id = 'q' + Date.now();
+  state.quests.push({ id, name: 'New Quest', desc: 'Description', icon: '🎯', goal: 300 });
+  openSettings();
+}
+
+function removeQuest(index) {
+  if (state.quests.length <= 1) return;
+  const removed = state.quests.splice(index, 1)[0];
+  delete state.completions[removed.id];
+  saveState();
+  openSettings();
+}
+
+function saveSettings() {
+  // Save quests
+  var qItems = document.getElementById('settingsForm').querySelectorAll('.settings-quest');
+  qItems.forEach(function(el, i) {
+    if (state.quests[i]) {
+      state.quests[i].name = el.querySelector('.sq-name').value;
+      state.quests[i].desc = el.querySelector('.sq-desc').value;
+      state.quests[i].icon = el.querySelector('.sq-icon').value;
+      state.quests[i].goal = parseInt(el.querySelector('.sq-goal').value) || 300;
+    }
+  });
+
+  // Save rewards
+  var rItems = document.getElementById('rewardSettingsForm').querySelectorAll('.settings-quest');
+  rItems.forEach(function(el, i) {
+    if (state.rewards[i]) {
+      state.rewards[i].name = el.querySelector('.sr-name').value;
+      var newCost = parseInt(el.querySelector('.sr-cost').value) || 50;
+      var newQty = parseInt(el.querySelector('.sr-qty').value) || 1;
+      var oldQty = state.rewards[i].maxQty;
+      state.rewards[i].cost = newCost;
+      state.rewards[i].maxQty = newQty;
+      // Adjust remaining proportionally if maxQty changed
+      if (newQty !== oldQty) {
+        var used = oldQty - state.rewards[i].remaining;
+        state.rewards[i].remaining = Math.max(0, newQty - used);
+      }
+    }
+  });
+
+  saveState();
+  closeSettings();
+  render();
+}
+
+function removeRewardSetting(index) {
+  if (state.rewards.length <= 1) return;
+  state.rewards.splice(index, 1);
+  saveState();
+  openSettings();
+}
+
+// ===== REWARDS SETTINGS =====
+function openRewardsSettings() {
+  var grid = document.getElementById('shopGrid');
+  grid.innerHTML = '';
+  document.getElementById('shopPoints').textContent = state.points.toLocaleString();
+
+  // Sort by cost ascending
+  var sorted = state.rewards.slice().sort(function(a, b) { return a.cost - b.cost; });
+
+  sorted.forEach(function(r) {
+    var realIdx = state.rewards.indexOf(r);
+    var tier = getRewardTier(r.cost);
+    var info = TIER_INFO[tier];
+    var soldOut = r.remaining <= 0;
+    var cantAfford = state.points < r.cost;
+
+    var card = document.createElement('div');
+    card.className = 'shop-card tier-' + tier + (soldOut ? ' sold-out' : '');
+
+    var infoDiv = document.createElement('div');
+    infoDiv.className = 'shop-info';
+
+    var name = document.createElement('div');
+    name.className = 'shop-name';
+    name.textContent = r.name;
+
+    var meta = document.createElement('div');
+    meta.className = 'shop-meta';
+
+    var tierBadge = document.createElement('span');
+    tierBadge.className = 'shop-tier ' + tier;
+    tierBadge.textContent = info.icon + ' ' + info.label;
+
+    var stock = document.createElement('span');
+    stock.className = 'shop-stock' + (r.remaining <= 1 && !soldOut ? ' low' : '');
+    stock.textContent = soldOut ? 'SOLD OUT' : r.remaining + '/' + r.maxQty + ' left';
+
+    meta.appendChild(tierBadge);
+    meta.appendChild(stock);
+    infoDiv.appendChild(name);
+    infoDiv.appendChild(meta);
+
+    var costDiv = document.createElement('div');
+    costDiv.className = 'shop-cost';
+    var amount = document.createElement('div');
+    amount.className = 'amount';
+    amount.textContent = r.cost;
+    var pts = document.createElement('div');
+    pts.className = 'pts';
+    pts.textContent = 'pts';
+    costDiv.appendChild(amount);
+    costDiv.appendChild(pts);
+
+    var btn = document.createElement('button');
+    btn.className = 'btn-buy';
+    btn.disabled = soldOut || cantAfford;
+    btn.textContent = soldOut ? 'Sold Out' : cantAfford ? 'Need ' + (r.cost - state.points) + ' more' : 'Buy!';
+
+    if (!soldOut && !cantAfford) {
+      (function(idx) {
+        btn.addEventListener('click', function() { buyReward(idx); });
+      })(realIdx);
+    }
+
+    card.appendChild(infoDiv);
+    card.appendChild(costDiv);
+    card.appendChild(btn);
+    grid.appendChild(card);
+  });
+
+  document.getElementById('rewardsModal').classList.add('active');
+}
+
+function buyReward(idx) {
+  var r = state.rewards[idx];
+  if (!r || r.remaining <= 0 || state.points < r.cost) return;
+
+  // Deduct points
+  state.points -= r.cost;
+  r.remaining--;
+
+  // Add to earned rewards
+  state.earnedRewards.push({
+    reward: r.name,
+    questName: 'Shop',
+    questIcon: '🛒',
+    count: r.cost + ' pts',
+    date: getToday(),
+    claimed: false
+  });
+
+  saveState();
+
+  // Effects
+  try {
+    if (typeof confetti === 'function') {
+      confetti({ particleCount: 50, spread: 70, origin: { y: 0.6 }, colors: [TIER_INFO[getRewardTier(r.cost)].color, '#f39c12', '#fff'] });
+    }
+    playDing();
+  } catch(e) {}
+
+  // Refresh shop
+  openRewardsSettings();
+  renderHeader();
+  renderEarnedRewards();
+}
+
+function closeRewardsSettings() {
+  document.getElementById('rewardsModal').classList.remove('active');
+}
+
+function addRewardSetting() {
+  state.rewards.push({ name: 'New Reward 🎉', cost: 100, maxQty: 3, remaining: 3 });
+  openSettings();
+  // Scroll to bottom of settings modal
+  var modal = document.querySelector('#settingsModal .modal');
+  if (modal) setTimeout(function() { modal.scrollTop = modal.scrollHeight; }, 100);
+}
+
+// ===== FINAL FORM =====
+function openFinalForm() {
+  var currentLevel = getLevel().level;
+  var currentStageIdx = currentLevel <= 2 ? 0 : currentLevel <= 4 ? 1 : currentLevel <= 6 ? 2 : currentLevel <= 8 ? 3 : currentLevel <= 10 ? 4 : currentLevel <= 12 ? 5 : currentLevel <= 14 ? 6 : 7;
+
+  var stageLabels = ['Novice', 'Apprentice', 'Warrior', 'Knight', 'Holy Knight', 'Hero', 'Legend', 'Divine'];
+  var stageLevels = ['Lv1', 'Lv3', 'Lv5', 'Lv7', 'Lv9', 'Lv11', 'Lv13', 'Lv15'];
+
+  var showcase = document.getElementById('ffShowcase');
+  var html = '';
+
+  // Evolution timeline with mini SVG characters
+  html += '<div class="ff-stage-row">';
+  for (var i = 0; i < 8; i++) {
+    var cls = 'ff-stage';
+    if (i < currentStageIdx) cls += ' unlocked';
+    else if (i === currentStageIdx) cls += ' current';
+    if (i === 7) cls += ' final-max';
+
+    // Mini SVG character
+    var miniSvg = buildCharSVG(i).replace('width="180" height="220"', 'width="44" height="54"');
+    html += '<div class="' + cls + '">';
+    html += '<div class="ff-icon">' + miniSvg + '</div>';
+    html += '<div class="ff-label">' + stageLevels[i] + '</div>';
+    html += '</div>';
+    if (i < 7) html += '<div class="ff-divider">→</div>';
+  }
+  html += '</div>';
+
+  // Final character showcase - large SVG
+  var finalStage = CHAR_STAGES[7];
+  html += '<div class="ff-final-char">';
+  html += '<div class="ff-aura-ring"></div>';
+  var bigSvg = buildCharSVG(7).replace('width="180" height="220"', 'width="200" height="245"');
+  html += '<div class="ff-char-display" style="font-size:inherit;filter:drop-shadow(0 0 25px rgba(255,215,0,0.7))">' + bigSvg + '</div>';
+  html += '</div>';
+
+  html += '<div class="ff-title-text">' + finalStage.title + '</div>';
+  html += '<div class="ff-subtitle">The ultimate warrior, wielder of divine power</div>';
+
+  // Equipment tags
+  html += '<div class="ff-equip-list">';
+  html += '<div class="ff-equip-tag">' + finalStage.weapon + ' ' + finalStage.weaponName + '</div>';
+  html += '<div class="ff-equip-tag">🛡️ ' + finalStage.armor + '</div>';
+  html += '<div class="ff-equip-tag">👼 Angel Wings</div>';
+  html += '<div class="ff-equip-tag">🌟 Divine Aura</div>';
+  html += '<div class="ff-equip-tag">👑 Crown of Light</div>';
+  html += '</div>';
+
+  // Progress
+  html += '<div class="ff-progress-text">';
+  html += 'Current: <strong>' + stageLabels[currentStageIdx] + '</strong> (Stage ' + (currentStageIdx + 1) + '/8)<br>';
+  if (currentStageIdx < 7) {
+    html += 'Next evolution: <strong>' + stageLabels[currentStageIdx + 1] + '</strong> at ' + stageLevels[currentStageIdx + 1];
+  } else {
+    html += '<strong style="color:#FFD700">MAX EVOLUTION REACHED! 🏆</strong>';
+  }
+  html += '</div>';
+
+  showcase.innerHTML = html;
+  document.getElementById('finalFormModal').classList.add('active');
+}
+
+function closeFinalForm() {
+  document.getElementById('finalFormModal').classList.remove('active');
+}
+
+// ===== CALENDAR =====
+var calYear, calMonth;
+(function() {
+  var now = new Date();
+  calYear = now.getFullYear();
+  calMonth = now.getMonth();
+})();
+
+function getDailyPoints(dateStr) {
+  var pts = 0;
+  // +10 per quest completed that day
+  state.quests.forEach(function(q) {
+    if (state.completions[q.id] && state.completions[q.id][dateStr]) {
+      pts += 10;
+    }
+  });
+  // +50 if all quests done that day
+  if (state.dailyBonusGiven && state.dailyBonusGiven[dateStr]) {
+    pts += 50;
+  }
+  // Check milestone bonuses earned that day
+  state.quests.forEach(function(q) {
+    if (state.completions[q.id] && state.completions[q.id][dateStr]) {
+      var countUpToDate = 0;
+      Object.keys(state.completions[q.id]).forEach(function(d) {
+        if (d <= dateStr) countUpToDate++;
+      });
+      if (MILESTONE_BONUS[countUpToDate]) {
+        pts += MILESTONE_BONUS[countUpToDate];
+      }
+    }
+  });
+  return pts;
+}
+
+function getHeatLevel(pts) {
+  if (pts <= 0) return 0;
+  if (pts <= 20) return 1;
+  if (pts <= 40) return 2;
+  if (pts <= 60) return 3;
+  if (pts <= 100) return 4;
+  return 5;
+}
+
+function renderCalendar() {
+  var monthNames = ['January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December'];
+  document.getElementById('calMonthLabel').textContent = monthNames[calMonth] + ' ' + calYear;
+
+  var grid = document.getElementById('calGrid');
+  grid.innerHTML = '';
+
+  var firstDay = new Date(calYear, calMonth, 1).getDay();
+  var daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+  var today = getToday();
+  var monthTotal = 0;
+
+  // Empty cells for days before 1st
+  for (var e = 0; e < firstDay; e++) {
+    var empty = document.createElement('div');
+    empty.className = 'cal-day empty';
+    grid.appendChild(empty);
+  }
+
+  for (var d = 1; d <= daysInMonth; d++) {
+    var mm = String(calMonth + 1).padStart(2, '0');
+    var dd = String(d).padStart(2, '0');
+    var dateStr = calYear + '-' + mm + '-' + dd;
+    var pts = getDailyPoints(dateStr);
+    var heat = getHeatLevel(pts);
+    var isToday = dateStr === today;
+
+    monthTotal += pts;
+
+    var cell = document.createElement('div');
+    cell.className = 'cal-day heat-' + heat + (isToday ? ' today' : '') + (pts > 0 ? ' has-data' : '');
+
+    var num = document.createElement('div');
+    num.className = 'day-num';
+    num.textContent = d;
+    cell.appendChild(num);
+
+    if (pts > 0) {
+      var ptsEl = document.createElement('div');
+      ptsEl.className = 'day-pts';
+      ptsEl.textContent = '+' + pts;
+      cell.appendChild(ptsEl);
+    }
+
+    if (pts > 0) {
+      (function(ds) {
+        cell.addEventListener('click', function() { showDayDetail(ds); });
+      })(dateStr);
+    }
+    grid.appendChild(cell);
+  }
+
+  document.getElementById('calMonthTotal').textContent = monthTotal.toLocaleString() + ' pts';
+}
+
+function openCalendar() {
+  var now = new Date();
+  calYear = now.getFullYear();
+  calMonth = now.getMonth();
+  renderCalendar();
+  document.getElementById('calendarModal').classList.add('active');
+}
+
+function closeCalendar() {
+  document.getElementById('calendarModal').classList.remove('active');
+  document.getElementById('calDetail').classList.remove('active');
+}
+
+function showDayDetail(dateStr) {
+  var panel = document.getElementById('calDetail');
+  var html = '<div class="cal-detail-date">' + dateStr + '</div>';
+  var total = 0;
+
+  // Quest completions
+  state.quests.forEach(function(q) {
+    var done = state.completions[q.id] && state.completions[q.id][dateStr];
+    if (done) {
+      html += '<div class="cal-detail-row"><span class="quest-label">' + q.icon + ' ' + q.name + '</span><span class="quest-pts">+10</span></div>';
+      total += 10;
+    }
+  });
+
+  // Daily bonus
+  if (state.dailyBonusGiven && state.dailyBonusGiven[dateStr]) {
+    html += '<div class="cal-detail-row bonus"><span class="quest-label">🏆 All Quests Bonus</span><span class="quest-pts">+50</span></div>';
+    total += 50;
+  }
+
+  // Milestone bonuses
+  state.quests.forEach(function(q) {
+    if (state.completions[q.id] && state.completions[q.id][dateStr]) {
+      var countUpToDate = 0;
+      Object.keys(state.completions[q.id]).forEach(function(d) {
+        if (d <= dateStr) countUpToDate++;
+      });
+      if (MILESTONE_BONUS[countUpToDate]) {
+        html += '<div class="cal-detail-row milestone"><span class="quest-label">🎯 ' + q.name + ' x' + countUpToDate + ' milestone</span><span class="quest-pts">+' + MILESTONE_BONUS[countUpToDate] + '</span></div>';
+        total += MILESTONE_BONUS[countUpToDate];
+      }
+    }
+  });
+
+  if (total === 0) {
+    html += '<div class="cal-detail-row"><span class="quest-label">No activity</span><span class="quest-pts">0</span></div>';
+  }
+
+  html += '<div class="cal-detail-total"><span>Total</span><span class="quest-pts">' + total + ' pts</span></div>';
+
+  panel.innerHTML = html;
+  panel.classList.add('active');
+}
+
+// ===== INIT =====
+function render() {
+  var fns = [renderHeader, renderCharacter, renderDate, renderProgress, renderQuests, renderEarnedRewards, renderBadges];
+  fns.forEach(function(fn) {
+    try { fn(); } catch(e) { console.error(fn.name + ' error:', e); }
+  });
+}
+
+// Calculate streak on load
+function recalcStreak() {
+  let streak = 0;
+  const d = new Date();
+  // Check if today is complete
+  const todayComplete = state.quests.every(q => isTodayDone(q.id));
+  if (todayComplete) {
+    streak = 1;
+    d.setDate(d.getDate() - 1);
+  }
+  // Walk backwards
+  while (true) {
+    const dateStr = d.toISOString().split('T')[0];
+    const allDone = state.quests.every(q =>
+      state.completions[q.id] && state.completions[q.id][dateStr]
+    );
+    if (allDone && state.quests.length > 0) {
+      streak++;
+      d.setDate(d.getDate() - 1);
+    } else {
+      break;
+    }
+  }
+  state.streak = streak;
+}
+
+// ===== EVENT LISTENERS (register FIRST, before render) =====
+document.getElementById('btnSettings').addEventListener('click', function() { openSettings(); });
+document.getElementById('btnRewards').addEventListener('click', function() { openRewardsSettings(); });
+document.getElementById('btnReset').addEventListener('click', function() { resetToday(); });
+document.getElementById('btnCloseSettings').addEventListener('click', function() { closeSettings(); });
+document.getElementById('btnCloseRewards').addEventListener('click', function() { closeRewardsSettings(); });
+document.getElementById('btnAddQuest').addEventListener('click', function() { addQuestSetting(); });
+document.getElementById('btnSaveSettings').addEventListener('click', function() { saveSettings(); });
+document.getElementById('btnAddReward').addEventListener('click', function() { addRewardSetting(); });
+document.getElementById('btnCloseMilestone').addEventListener('click', function() { closeMilestone(); });
+document.getElementById('btnCalendar').addEventListener('click', function() { openCalendar(); });
+document.getElementById('btnCloseCalendar').addEventListener('click', function() { closeCalendar(); });
+document.getElementById('btnFinalForm').addEventListener('click', function() { openFinalForm(); });
+document.getElementById('btnCloseFinalForm').addEventListener('click', function() { closeFinalForm(); });
+document.getElementById('calPrev').addEventListener('click', function() {
+  calMonth--;
+  if (calMonth < 0) { calMonth = 11; calYear--; }
+  renderCalendar();
+});
+document.getElementById('calNext').addEventListener('click', function() {
+  calMonth++;
+  if (calMonth > 11) { calMonth = 0; calYear++; }
+  renderCalendar();
+});
+document.getElementById('characterStage').addEventListener('click', function(e) {
+  e.stopPropagation();
+  toggleCharInfo();
+});
+document.getElementById('tabUnclaimed').addEventListener('click', function() {
+  earnedFilter = 'unclaimed';
+  document.getElementById('tabUnclaimed').classList.add('active');
+  document.getElementById('tabClaimed').classList.remove('active');
+  renderEarnedRewards();
+});
+document.getElementById('tabClaimed').addEventListener('click', function() {
+  earnedFilter = 'claimed';
+  document.getElementById('tabClaimed').classList.add('active');
+  document.getElementById('tabUnclaimed').classList.remove('active');
+  renderEarnedRewards();
+});
+
+// Close char info when clicking outside
+document.addEventListener('click', function(e) {
+  var popup = document.getElementById('charInfoPopup');
+  var stage = document.getElementById('characterStage');
+  if (popup.classList.contains('active') && !stage.contains(e.target) && !popup.contains(e.target)) {
+    popup.classList.remove('active');
+  }
+});
+
+// Close modals when clicking overlay background
+['settingsModal', 'rewardsModal', 'milestoneModal', 'calendarModal', 'finalFormModal'].forEach(function(id) {
+  document.getElementById(id).addEventListener('click', function(e) {
+    if (e.target === e.currentTarget) {
+      e.target.classList.remove('active');
+    }
+  });
+});
+
+// ===== INIT =====
+try {
+  recalcStreak();
+  render();
+} catch(err) {
+  console.error('Init error:', err);
+}
+</script>
+</body>
+</html>
